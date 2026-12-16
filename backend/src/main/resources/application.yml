@@ -65,6 +65,10 @@ management:
     health:
       probes:
         enabled: true
+  health:
+    # niedostępny SMTP nie może wyłączać aplikacji z load balancera (e-mail wysyłany jest asynchronicznie)
+    mail:
+      enabled: false
   metrics:
     tags:
       application: training-plan

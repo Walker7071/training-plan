@@ -1,0 +1,22 @@
+# build
+backend/target/
+frontend/dist/
+frontend/node_modules/
+# env / sekrety
+.env
+# IDE
+.idea/
+.vscode/
+*.iml
+# system
+.DS_Store
+Thumbs.db
+
+# wdrożenie i dane lokalne
+deploy/.env.prod
+deploy/.env.staging
+backend/data/
+backend/target/
+
+# lokalne ustawienia narzędzi
+.claude/

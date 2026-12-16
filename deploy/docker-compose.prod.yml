@@ -1,0 +1,152 @@
+# Wdrożenie produkcyjne na jednym serwerze (VPS / maszyna wirtualna) z automatycznym HTTPS.
+#
+#   cp deploy/.env.prod.example deploy/.env.prod     # uzupełnij WSZYSTKIE wartości
+#   docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env.prod up -d
+#
+# Obrazy backend/frontend są budowane w CI i publikowane do GHCR (patrz .github/workflows/release.yml);
+# ustaw IMAGE_TAG na wersję, którą wdrażasz. Zmienne bez wartości domyślnej są WYMAGANE – compose odmówi startu.
+name: training-plan
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: trainingplan
+      POSTGRES_USER: trainingplan
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?ustaw DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trainingplan -d trainingplan"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    # baza nie jest wystawiona na zewnątrz – tylko sieć wewnętrzna compose
+
+  backend:
+    image: ${BACKEND_IMAGE:-ghcr.io/OWNER/training-plan-backend}:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod,json         # prod = odmowa startu z domyślnymi sekretami; json = logi strukturalne
+      APP_ENV: ${APP_ENV:-production}
+      APP_VERSION: ${IMAGE_TAG:-latest}
+      DB_URL: jdbc:postgresql://db:5432/trainingplan
+      DB_USER: trainingplan
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?ustaw JWT_SECRET (min. 32 losowe znaki)}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?ustaw ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ustaw ADMIN_PASSWORD (min. 12 znaków)}
+      SEED_DEMO: "false"
+      PUBLIC_URL: https://${DOMAIN:?ustaw DOMAIN}
+      CORS_ORIGINS: https://${DOMAIN}
+      FORWARD_HEADERS: native                   # prawdziwy IP klienta zza Caddy i nginx (rate limiting, audyt)
+      REQUIRE_VERIFIED_EMAIL: ${REQUIRE_VERIFIED_EMAIL:-true}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+      # e-mail (SMTP dowolnego dostawcy: Postmark, SES, Mailgun, Resend…)
+      MAIL_ENABLED: "true"
+      MAIL_FROM: ${MAIL_FROM:?ustaw MAIL_FROM}
+      SMTP_HOST: ${SMTP_HOST:?ustaw SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_AUTH: "true"
+      SMTP_STARTTLS: "true"
+      # zdjęcia – S3/R2/MinIO (zalecane w produkcji; "local" wymaga wolumenu i nie skaluje się na wiele instancji)
+      STORAGE_TYPE: ${STORAGE_TYPE:-local}
+      STORAGE_LOCAL_DIR: /data/uploads
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET:-training-plan}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-}
+      S3_PUBLIC_URL: ${S3_PUBLIC_URL:-}
+      S3_PATH_STYLE: ${S3_PATH_STYLE:-false}
+      # integracje opcjonalne
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: mailto:${CONTACT_EMAIL:-admin@example.com}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STRIPE_PRICE_ID: ${STRIPE_PRICE_ID:-}
+    volumes:
+      - uploads:/data/uploads
+
+  frontend:
+    image: ${FRONTEND_IMAGE:-ghcr.io/OWNER/training-plan-frontend}:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      - backend
+
+  # reverse proxy z automatycznym certyfikatem Let's Encrypt; jedyny kontener wystawiony na świat (80/443)
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - frontend
+    environment:
+      DOMAIN: ${DOMAIN}
+      ACME_EMAIL: ${CONTACT_EMAIL:?ustaw CONTACT_EMAIL (powiadomienia o certyfikacie)}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  # codzienny zrzut bazy (pg_dump) z rotacją – patrz deploy/backup/README.md (przywracanie!)
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: trainingplan
+      PGPASSWORD: ${DB_PASSWORD}
+      PGDATABASE: trainingplan
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      BACKUP_HOUR_UTC: ${BACKUP_HOUR_UTC:-2}
+    volumes:
+      - ./backup/backup.sh:/backup.sh:ro
+      - backups:/backups
+    entrypoint: ["/bin/sh", "/backup.sh"]
+
+  # monitoring (opcjonalnie): docker compose ... --profile monitoring up -d
+  prometheus:
+    profiles: ["monitoring"]
+    image: prom/prometheus:latest
+    restart: unless-stopped
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - promdata:/prometheus
+
+  grafana:
+    profiles: ["monitoring"]
+    image: grafana/grafana:latest
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?ustaw GRAFANA_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_ROOT_URL: https://${DOMAIN}/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
+
+volumes:
+  pgdata:
+  uploads:
+  backups:
+  caddy_data:
+  caddy_config:
+  promdata:
+  grafanadata:

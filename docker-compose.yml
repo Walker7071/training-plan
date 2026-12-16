@@ -1,0 +1,136 @@
+# Uruchomienie lokalne:   docker compose up --build
+#   Aplikacja:  http://localhost:3000     Swagger UI: http://localhost:8080/swagger-ui.html
+#   Poczta dev: http://localhost:8025 (Mailpit – łapie wszystkie e-maile aplikacji)
+#
+# Profile opcjonalne:
+#   docker compose --profile storage    up   -> MinIO (S3) na zdjęcia ćwiczeń, konsola http://localhost:9001
+#   docker compose --profile monitoring up   -> Prometheus http://localhost:9090 + Grafana http://localhost:3001 (admin/admin)
+#
+# To jest konfiguracja DEWELOPERSKA (domyślne hasła, konta demo). Produkcja: deploy/docker-compose.prod.yml
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: trainingplan
+      POSTGRES_USER: trainingplan
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-trainingplan}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trainingplan -d trainingplan"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "8025:8025"   # podgląd skrzynki
+      - "1025:1025"   # SMTP
+
+  backend:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/trainingplan
+      DB_USER: trainingplan
+      DB_PASSWORD: ${DB_PASSWORD:-trainingplan}
+      JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me-dev-only-secret-change-me}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://localhost:5173}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@trainingplan.local}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin123!}
+      SEED_DEMO: ${SEED_DEMO:-true}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:3000}
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}   # false tylko do testów obciążeniowych (k6)
+      FORWARD_HEADERS: native   # nginx jest zaufanym proxy – backend widzi prawdziwy IP klienta
+      # e-mail -> Mailpit
+      MAIL_ENABLED: "true"
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      # zdjęcia: lokalny wolumen (przełącz na MinIO: STORAGE_TYPE=s3 + profil storage)
+      STORAGE_TYPE: ${STORAGE_TYPE:-local}
+      STORAGE_LOCAL_DIR: /data/uploads
+      S3_ENDPOINT: http://minio:9000
+      S3_BUCKET: training-plan
+      S3_ACCESS_KEY: ${MINIO_USER:-minioadmin}
+      S3_SECRET_KEY: ${MINIO_PASSWORD:-minioadmin}
+      S3_PUBLIC_URL: ${S3_PUBLIC_URL:-http://localhost:9000/training-plan}
+      # opcjonalne integracje (puste = wyłączone)
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STRIPE_PRICE_ID: ${STRIPE_PRICE_ID:-}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+    volumes:
+      - uploads:/data/uploads
+    ports:
+      - "8080:8080"
+
+  frontend:
+    build: ./frontend
+    depends_on:
+      - backend
+    ports:
+      - "3000:80"
+
+  # ---------- profil: storage ----------
+  minio:
+    profiles: ["storage"]
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_PASSWORD:-minioadmin}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - miniodata:/data
+
+  # tworzy bucket i udostępnia go do odczytu (obrazy są publiczne, zapis wymaga kluczy)
+  minio-init:
+    profiles: ["storage"]
+    image: minio/mc:latest
+    depends_on:
+      - minio
+    entrypoint: >
+      /bin/sh -c "
+      until mc alias set local http://minio:9000 $${MINIO_USER:-minioadmin} $${MINIO_PASSWORD:-minioadmin}; do sleep 1; done;
+      mc mb --ignore-existing local/training-plan;
+      mc anonymous set download local/training-plan;
+      exit 0;"
+    environment:
+      MINIO_USER: ${MINIO_USER:-minioadmin}
+      MINIO_PASSWORD: ${MINIO_PASSWORD:-minioadmin}
+
+  # ---------- profil: monitoring ----------
+  prometheus:
+    profiles: ["monitoring"]
+    image: prom/prometheus:latest
+    volumes:
+      - ./deploy/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+
+  grafana:
+    profiles: ["monitoring"]
+    image: grafana/grafana:latest
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./deploy/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3001:3000"
+    depends_on:
+      - prometheus
+
+volumes:
+  pgdata:
+  uploads:
+  miniodata:

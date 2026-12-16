@@ -1,0 +1,138 @@
+spring:
+  application:
+    name: training-plan
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/trainingplan}
+    username: ${DB_USER:trainingplan}
+    password: ${DB_PASSWORD:trainingplan}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:15}
+      minimum-idle: 2
+      connection-timeout: 5000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_batch_fetch_size: 50
+        jdbc:
+          time_zone: UTC
+          batch_size: 50
+        order_inserts: true
+        order_updates: true
+  flyway:
+    enabled: true
+  jackson:
+    default-property-inclusion: non_null
+    serialization:
+      write-dates-as-timestamps: false
+  servlet:
+    multipart:
+      max-file-size: 3MB
+      max-request-size: 4MB
+  mvc:
+    async:
+      request-timeout: 30000
+  mail:
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USER:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${SMTP_STARTTLS:false}
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 8000
+      mail.smtp.writetimeout: 8000
+  cache:
+    type: caffeine
+
+server:
+  port: 8080
+  # za reverse proxy (Caddy/nginx) ustaw FORWARD_HEADERS=native, aby widzieć prawdziwy adres IP klienta
+  forward-headers-strategy: ${FORWARD_HEADERS:none}
+  shutdown: graceful
+  error:
+    include-message: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: training-plan
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+
+sentry:
+  # puste DSN = Sentry wyłączony
+  dsn: ${SENTRY_DSN:}
+  environment: ${APP_ENV:dev}
+  release: ${APP_VERSION:dev}
+  send-default-pii: false
+  traces-sample-rate: ${SENTRY_TRACES:0.0}
+
+app:
+  # publiczny adres aplikacji – używany w linkach w e-mailach
+  public-url: ${PUBLIC_URL:http://localhost:5173}
+  privacy-version: "2026-12"
+  metrics-token: ${METRICS_TOKEN:}
+  jwt:
+    # Min. 32 znaki. W produkcji ustaw przez zmienną środowiskową JWT_SECRET.
+    secret: ${JWT_SECRET:dev-only-secret-change-me-dev-only-secret-change-me}
+    access-ttl-minutes: 15
+    refresh-ttl-days: 7
+  cors-origins: ${CORS_ORIGINS:http://localhost:5173}
+  bootstrap:
+    admin-email: ${ADMIN_EMAIL:admin@trainingplan.local}
+    admin-password: ${ADMIN_PASSWORD:Admin123!}
+    seed-demo: ${SEED_DEMO:true}
+  auth:
+    require-verified-email: ${REQUIRE_VERIFIED_EMAIL:false}
+    max-failed-logins: 5
+    lock-minutes: 15
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    login-per-minute: ${RATE_LIMIT_LOGIN:10}
+    register-per-minute: ${RATE_LIMIT_REGISTER:5}
+    password-reset-per-minute: ${RATE_LIMIT_RESET:5}
+    api-per-minute: ${RATE_LIMIT_API:600}
+  mail:
+    from: ${MAIL_FROM:Training Plan <no-reply@trainingplan.local>}
+    # false = wiadomości trafiają tylko do logów (tryb deweloperski, bez SMTP)
+    enabled: ${MAIL_ENABLED:false}
+  storage:
+    # local | s3
+    type: ${STORAGE_TYPE:local}
+    local-dir: ${STORAGE_LOCAL_DIR:./data/uploads}
+    s3:
+      endpoint: ${S3_ENDPOINT:}
+      region: ${S3_REGION:us-east-1}
+      bucket: ${S3_BUCKET:training-plan}
+      access-key: ${S3_ACCESS_KEY:}
+      secret-key: ${S3_SECRET_KEY:}
+      path-style: ${S3_PATH_STYLE:true}
+      # publiczny adres bucketu / CDN, z którego przeglądarka pobiera obrazy
+      public-url: ${S3_PUBLIC_URL:}
+  push:
+    public-key: ${VAPID_PUBLIC_KEY:}
+    private-key: ${VAPID_PRIVATE_KEY:}
+    subject: ${VAPID_SUBJECT:mailto:admin@trainingplan.local}
+  billing:
+    # puste = płatności wyłączone (brak limitów dla trenerów)
+    stripe-secret-key: ${STRIPE_SECRET_KEY:}
+    stripe-webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
+    stripe-price-id: ${STRIPE_PRICE_ID:}
+    free-client-limit: ${FREE_CLIENT_LIMIT:3}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html

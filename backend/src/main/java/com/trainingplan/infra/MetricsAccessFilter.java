@@ -1,0 +1,51 @@
+package com.trainingplan.infra;
+
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+import java.io.IOException;
+import java.net.InetAddress;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+
+/**
+ * Chroni /actuator/prometheus. Gdy ustawiono METRICS_TOKEN – wymagany nagłówek {@code Authorization: Bearer <token>}.
+ * Bez tokenu endpoint jest dostępny wyłącznie z adresów lokalnych/prywatnych (sieć Dockera), nigdy z internetu
+ * (reverse proxy nie wystawia /actuator).
+ */
+@Component
+public class MetricsAccessFilter extends OncePerRequestFilter {
+    private final String token;
+
+    public MetricsAccessFilter(@Value("${app.metrics-token:}") String token) {
+        this.token = token;
+    }
+
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest req) {
+        return !req.getRequestURI().startsWith("/actuator/prometheus");
+    }
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain) throws ServletException, IOException {
+        boolean allowed;
+        if (!token.isBlank()) {
+            String h = req.getHeader("Authorization");
+            allowed = h != null && h.startsWith("Bearer ")
+                    && MessageDigest.isEqual(h.substring(7).getBytes(StandardCharsets.UTF_8), token.getBytes(StandardCharsets.UTF_8));
+        } else {
+            InetAddress a = InetAddress.getByName(req.getRemoteAddr());
+            allowed = a.isLoopbackAddress() || a.isSiteLocalAddress();
+        }
+        if (!allowed) {
+            res.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            return;
+        }
+        chain.doFilter(req, res);
+    }
+}

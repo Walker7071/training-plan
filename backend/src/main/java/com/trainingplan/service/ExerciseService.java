@@ -1,0 +1,254 @@
+package com.trainingplan.service;
+
+import com.trainingplan.config.CacheConfig;
+import com.trainingplan.domain.*;
+import com.trainingplan.infra.storage.StorageService;
+import com.trainingplan.dto.ExerciseDtos.*;
+import com.trainingplan.repo.ExerciseRepository;
+import com.trainingplan.repo.MuscleRepository;
+import com.trainingplan.repo.UserRepository;
+import com.trainingplan.security.AuthUser;
+import com.trainingplan.web.ApiException;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
+import lombok.RequiredArgsConstructor;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class ExerciseService {
+    private final ExerciseRepository repo;
+    private final MuscleRepository muscleRepo;
+    private final UserRepository users;
+    private final ExerciseMapper mapper;
+    private final StorageService storage;
+    private final CacheManager cacheManager;
+
+    public record Filter(String q, String muscle, Equipment equipment, Difficulty difficulty,
+                         ExerciseCategory category, boolean mine, ApprovalStatus status) {}
+
+    @Cacheable(CacheConfig.MUSCLES)
+    @Transactional(readOnly = true)
+    public List<MuscleDto> muscles() {
+        return muscleRepo.findAllByOrderBySortOrderAsc().stream().map(mapper::toDto).toList();
+    }
+
+    /**
+     * Krótki cache (5 min) wyników wyszukiwania, osobny dla każdego użytkownika (widzi też własne, niezatwierdzone ćwiczenia).
+     * Każda zmiana w katalogu (dodanie, edycja, moderacja, usunięcie, zdjęcie) czyści cały cache.
+     */
+    @Transactional(readOnly = true)
+    @SuppressWarnings("unchecked")
+    public Page<ExerciseDto> search(Filter f, AuthUser me, Pageable pageable) {
+        Cache cache = cacheManager.getCache(CacheConfig.EXERCISE_PAGES);
+        String key = me.id() + "|" + f + "|" + pageable.getPageNumber() + "|" + pageable.getPageSize() + "|" + pageable.getSort();
+        if (cache != null) {
+            Page<ExerciseDto> hit = cache.get(key, Page.class);
+            if (hit != null) return hit;
+        }
+        Page<ExerciseDto> result = repo.findAll(spec(f, me), pageable).map(mapper::toDto);
+        if (cache != null) cache.put(key, result);
+        return result;
+    }
+
+    private void evictCatalog() {
+        Cache cache = cacheManager.getCache(CacheConfig.EXERCISE_PAGES);
+        if (cache != null) cache.clear();
+    }
+
+    /** Zdjęcie ćwiczenia – dodaje lub zastępuje (admin lub autor niezatwierdzonego ćwiczenia). */
+    public ExerciseDto setImage(Long id, byte[] data, String contentType, AuthUser me) {
+        Exercise e = load(id);
+        if (!me.isAdmin()) requireEditableByOwner(e, me);
+        String ext = switch (contentType == null ? "" : contentType) {
+            case "image/jpeg" -> "jpg";
+            case "image/png" -> "png";
+            case "image/webp" -> "webp";
+            default -> throw ApiException.badRequest("Dozwolone formaty zdjęć: JPEG, PNG, WebP");
+        };
+        if (data.length == 0 || data.length > 3 * 1024 * 1024) throw ApiException.badRequest("Zdjęcie musi mieć maksymalnie 3 MB");
+        if (!ImageSniffer.matches(data, ext)) throw ApiException.badRequest("Zawartość pliku nie jest prawidłowym obrazem");
+        String old = e.getImageKey();
+        String key = "exercises/" + id + "/" + java.util.UUID.randomUUID() + "." + ext;
+        storage.put(key, data, contentType);
+        e.setImageKey(key);
+        if (old != null) safeDelete(old);
+        evictCatalog();
+        return mapper.toDto(e);
+    }
+
+    public ExerciseDto removeImage(Long id, AuthUser me) {
+        Exercise e = load(id);
+        if (!me.isAdmin()) requireEditableByOwner(e, me);
+        if (e.getImageKey() != null) {
+            safeDelete(e.getImageKey());
+            e.setImageKey(null);
+            evictCatalog();
+        }
+        return mapper.toDto(e);
+    }
+
+    private void safeDelete(String key) {
+        try {
+            storage.delete(key);
+        } catch (Exception ex) {
+            org.slf4j.LoggerFactory.getLogger(ExerciseService.class).warn("Nie udało się usunąć pliku {}: {}", key, ex.getMessage());
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public ExerciseDto get(Long id, AuthUser me) {
+        Exercise e = load(id);
+        if (!visibleTo(e, me)) throw ApiException.notFound("Ćwiczenie");
+        return mapper.toDto(e);
+    }
+
+    public ExerciseDto create(ExerciseRequest req, AuthUser me) {
+        Exercise e = new Exercise();
+        apply(e, req);
+        e.setCreatedBy(users.getReferenceById(me.id()));
+        e.setStatus(me.isAdmin() ? ApprovalStatus.APPROVED : ApprovalStatus.PENDING);
+        evictCatalog();
+        return mapper.toDto(repo.save(e));
+    }
+
+    public ExerciseDto update(Long id, ExerciseRequest req, AuthUser me) {
+        Exercise e = load(id);
+        if (!me.isAdmin()) {
+            requireEditableByOwner(e, me);
+            e.setStatus(ApprovalStatus.PENDING); // po edycji wraca do moderacji
+            e.setRejectionReason(null);
+        }
+        apply(e, req);
+        evictCatalog();
+        return mapper.toDto(e);
+    }
+
+    public void delete(Long id, AuthUser me) {
+        Exercise e = load(id);
+        if (!me.isAdmin()) requireEditableByOwner(e, me);
+        repo.delete(e);
+        evictCatalog();
+        repo.flush(); // wymusza błąd integralności tutaj, jeśli ćwiczenie jest w planach
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ExerciseDto> pending(Pageable pageable) {
+        return repo.findByStatus(ApprovalStatus.PENDING, pageable).map(mapper::toDto);
+    }
+
+    public ExerciseDto approve(Long id) {
+        Exercise e = load(id);
+        e.setStatus(ApprovalStatus.APPROVED);
+        e.setRejectionReason(null);
+        evictCatalog();
+        return mapper.toDto(e);
+    }
+
+    public ExerciseDto reject(Long id, String reason) {
+        Exercise e = load(id);
+        e.setStatus(ApprovalStatus.REJECTED);
+        e.setRejectionReason(reason == null || reason.isBlank() ? "Odrzucone przez administratora" : reason.trim());
+        evictCatalog();
+        return mapper.toDto(e);
+    }
+
+    /** Ćwiczenie może trafić do planu, jeśli jest zatwierdzone albo należy do użytkownika. */
+    public static boolean visibleTo(Exercise e, AuthUser me) {
+        if (e.getStatus() == ApprovalStatus.APPROVED || me.isAdmin()) return true;
+        return e.getCreatedBy() != null && e.getCreatedBy().getId().equals(me.id());
+    }
+
+    private Exercise load(Long id) {
+        return repo.findById(id).orElseThrow(() -> ApiException.notFound("Ćwiczenie"));
+    }
+
+    private void requireEditableByOwner(Exercise e, AuthUser me) {
+        boolean owner = e.getCreatedBy() != null && e.getCreatedBy().getId().equals(me.id());
+        if (!owner || e.getStatus() == ApprovalStatus.APPROVED) {
+            throw ApiException.forbidden("Możesz edytować tylko własne, niezatwierdzone ćwiczenia");
+        }
+    }
+
+    private void apply(Exercise e, ExerciseRequest req) {
+        Map<String, MuscleRole> wanted = new LinkedHashMap<>();
+        for (MuscleAssignment a : req.muscles()) {
+            if (wanted.put(a.muscleCode(), a.role()) != null) {
+                throw ApiException.badRequest("Mięsień wybrany dwukrotnie: " + a.muscleCode());
+            }
+        }
+        if (!wanted.containsValue(MuscleRole.PRIMARY)) {
+            throw ApiException.badRequest("Wymagany co najmniej jeden mięsień główny");
+        }
+        Map<String, Muscle> found = muscleRepo.findByCodeIn(wanted.keySet()).stream()
+                .collect(Collectors.toMap(Muscle::getCode, Function.identity()));
+        for (String code : wanted.keySet()) {
+            if (!found.containsKey(code)) throw ApiException.badRequest("Nieznany mięsień: " + code);
+        }
+
+        e.setName(req.name().trim());
+        e.setDescription(blankToNull(req.description()));
+        e.setInstructions(blankToNull(req.instructions()));
+        e.setVideoUrl(blankToNull(req.videoUrl()));
+        e.setEquipment(req.equipment());
+        e.setDifficulty(req.difficulty());
+        e.setCategory(req.category());
+
+        // synchronizacja kolekcji w miejscu (unikalny indeks exercise_id+muscle_id)
+        e.getMuscles().removeIf(em -> !wanted.containsKey(em.getMuscle().getCode()));
+        Set<String> existing = new HashSet<>();
+        for (ExerciseMuscle em : e.getMuscles()) {
+            em.setRole(wanted.get(em.getMuscle().getCode()));
+            existing.add(em.getMuscle().getCode());
+        }
+        wanted.forEach((code, role) -> {
+            if (!existing.contains(code)) e.getMuscles().add(new ExerciseMuscle(e, found.get(code), role));
+        });
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s.trim();
+    }
+
+    private Specification<Exercise> spec(Filter f, AuthUser me) {
+        return (root, query, cb) -> {
+            List<Predicate> ps = new ArrayList<>();
+            Predicate mine = cb.equal(root.get("createdBy").get("id"), me.id());
+            if (f.mine()) {
+                ps.add(mine);
+            } else if (!me.isAdmin()) {
+                ps.add(cb.or(cb.equal(root.get("status"), ApprovalStatus.APPROVED), mine));
+            }
+            if (f.status() != null && me.isAdmin()) ps.add(cb.equal(root.get("status"), f.status()));
+            if (f.q() != null && !f.q().isBlank()) {
+                String like = "%" + f.q().trim().toLowerCase().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+                ps.add(cb.like(cb.lower(root.get("name")), like, '\\'));
+            }
+            if (f.equipment() != null) ps.add(cb.equal(root.get("equipment"), f.equipment()));
+            if (f.difficulty() != null) ps.add(cb.equal(root.get("difficulty"), f.difficulty()));
+            if (f.category() != null) ps.add(cb.equal(root.get("category"), f.category()));
+            if (f.muscle() != null && !f.muscle().isBlank()) {
+                Subquery<Long> sub = query.subquery(Long.class);
+                Root<ExerciseMuscle> em = sub.from(ExerciseMuscle.class);
+                sub.select(em.get("id")).where(
+                        cb.equal(em.get("exercise"), root),
+                        cb.equal(em.get("muscle").get("code"), f.muscle()));
+                ps.add(cb.exists(sub));
+            }
+            return cb.and(ps.toArray(new Predicate[0]));
+        };
+    }
+}

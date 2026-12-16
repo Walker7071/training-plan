@@ -1,0 +1,150 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/fraunces';
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * System designu „Obsidian & Champagne”.
+ * Zamiast ręcznie przepisywać klasy w każdym widoku, nadpisujemy palety `slate` (grafit/kość słoniowa)
+ * i `blue` (szampańskie złoto – kolor akcentu) – cały interfejs dziedziczy nową tożsamość.
+ */
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Fraunces Variable', ui-serif, Georgia, serif;
+
+  --color-slate-50: #faf9f6;
+  --color-slate-100: #f3f1ec;
+  --color-slate-200: #e7e4dc;
+  --color-slate-300: #d2cec3;
+  --color-slate-400: #9d998f;
+  --color-slate-500: #77746c;
+  --color-slate-600: #57554f;
+  --color-slate-700: #3a3935;
+  --color-slate-800: #232328;
+  --color-slate-900: #131317;
+  --color-slate-950: #09090c;
+
+  --color-blue-50: #fbf7ec;
+  --color-blue-100: #f4ead0;
+  --color-blue-200: #ead6a4;
+  --color-blue-300: #ddc07c;
+  --color-blue-400: #d0a95a;
+  --color-blue-500: #c19a46;
+  --color-blue-600: #a8812f;
+  --color-blue-700: #8a6823;
+  --color-blue-800: #6e521d;
+  --color-blue-900: #4f3b16;
+  --color-blue-950: #2e2209;
+
+  --shadow-card: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 12px 32px -18px rgb(0 0 0 / 0.55);
+  --shadow-gold: 0 1px 0 rgb(255 255 255 / 0.45) inset, 0 8px 22px -8px rgb(193 154 70 / 0.65);
+
+  --animate-rise: rise 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-fade: fade 0.2s ease-out both;
+  --animate-pop: pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(8px) scale(0.98); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
+:root {
+  --body-skin: #e4e0d6;
+  --body-base: #cdc8bb;
+  --body-primary: #d9363e;
+  --body-secondary: #e8913a;
+  --line: rgb(20 20 24 / 0.09);
+}
+.dark {
+  --body-skin: #1c1c22;
+  --body-base: #34343d;
+  --body-primary: #f0525a;
+  --body-secondary: #f0a04b;
+  --line: rgb(255 255 255 / 0.07);
+}
+
+html {
+  color-scheme: light;
+  -webkit-text-size-adjust: 100%;
+}
+html.dark {
+  color-scheme: dark;
+}
+body {
+  @apply bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
+  font-family: var(--font-sans);
+  font-feature-settings: 'cv11', 'ss01';
+  min-height: 100vh;
+}
+/* delikatna poświata tła – nadaje głębi bez rozpraszania */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(900px 520px at 85% -8%, rgb(193 154 70 / 0.1), transparent 70%),
+    radial-gradient(700px 480px at -5% 105%, rgb(193 154 70 / 0.05), transparent 70%);
+}
+.dark body::before {
+  background:
+    radial-gradient(900px 520px at 85% -8%, rgb(193 154 70 / 0.11), transparent 70%),
+    radial-gradient(800px 520px at -5% 105%, rgb(240 82 90 / 0.05), transparent 70%);
+}
+
+::selection {
+  background: rgb(193 154 70 / 0.35);
+}
+
+/* cienkie, dyskretne paski przewijania */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(125 121 112 / 0.4) transparent;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.eyebrow {
+  @apply text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400;
+}
+.gold-text {
+  background: linear-gradient(180deg, #f1dca4, #c19a46);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+input[type='number']::-webkit-inner-spin-button {
+  opacity: 0.35;
+}
+
+/* sylwetka: interakcje na mięśniach */
+svg.body-map g[data-muscle] path {
+  transition: fill 0.2s ease, filter 0.2s ease;
+}
+svg.body-map.interactive g[data-muscle] {
+  cursor: pointer;
+}
+svg.body-map.interactive g[data-muscle]:hover path {
+  filter: brightness(1.18) saturate(1.1);
+}
+svg.body-map g[data-active] path {
+  filter: drop-shadow(0 0 3px rgb(240 82 90 / 0.35));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

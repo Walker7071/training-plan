@@ -1,0 +1,23 @@
+# Profil produkcyjny (SPRING_PROFILES_ACTIVE=prod[,json]) – dopełnia application.yml.
+# Start z domyślnymi sekretami jest blokowany przez ProductionGuard.
+springdoc:
+  api-docs:
+    enabled: false          # nie ujawniamy opisu API
+  swagger-ui:
+    enabled: false
+
+management:
+  endpoint:
+    health:
+      show-details: never
+
+server:
+  tomcat:
+    max-swallow-size: 4MB
+    threads:
+      max: ${TOMCAT_MAX_THREADS:200}
+
+logging:
+  level:
+    root: INFO
+    org.hibernate.SQL: WARN

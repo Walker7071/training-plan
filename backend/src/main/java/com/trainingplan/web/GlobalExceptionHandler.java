@@ -1,5 +1,6 @@
 package com.trainingplan.web;
 
+import com.trainingplan.i18n.I18n;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -35,49 +36,49 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<ApiError> validation(MethodArgumentNotValidException e) {
         Map<String, String> errors = new LinkedHashMap<>();
-        e.getBindingResult().getFieldErrors().forEach(f -> errors.putIfAbsent(f.getField(), f.getDefaultMessage()));
-        return build(HttpStatus.BAD_REQUEST, "Błędne dane formularza", errors);
+        e.getBindingResult().getFieldErrors().forEach(f -> errors.putIfAbsent(f.getField(), f.getDefaultMessage() == null ? null : I18n.t(f.getDefaultMessage())));
+        return build(HttpStatus.BAD_REQUEST, I18n.t("Invalid form data"), errors);
     }
 
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
     ResponseEntity<ApiError> unreadable(Exception e) {
-        return build(HttpStatus.BAD_REQUEST, "Nieprawidłowe żądanie", null);
+        return build(HttpStatus.BAD_REQUEST, I18n.t("Invalid request"), null);
     }
 
     @ExceptionHandler({BadCredentialsException.class})
     ResponseEntity<ApiError> badCredentials(Exception e) {
-        return build(HttpStatus.UNAUTHORIZED, "Nieprawidłowy e-mail lub hasło", null);
+        return build(HttpStatus.UNAUTHORIZED, I18n.t("Invalid e-mail or password"), null);
     }
 
     @ExceptionHandler(DisabledException.class)
     ResponseEntity<ApiError> disabled(Exception e) {
-        return build(HttpStatus.FORBIDDEN, "Konto jest zablokowane", null);
+        return build(HttpStatus.FORBIDDEN, I18n.t("The account is blocked"), null);
     }
 
     @ExceptionHandler(AccessDeniedException.class)
     ResponseEntity<ApiError> denied(Exception e) {
-        return build(HttpStatus.FORBIDDEN, "Brak uprawnień", null);
+        return build(HttpStatus.FORBIDDEN, I18n.t("Access denied"), null);
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     ResponseEntity<ApiError> integrity(DataIntegrityViolationException e) {
-        log.warn("Naruszenie integralności: {}", e.getMostSpecificCause().getMessage());
-        return build(HttpStatus.CONFLICT, "Operacja narusza powiązania danych (element jest w użyciu lub duplikat)", null);
+        log.warn("Integrity violation: {}", e.getMostSpecificCause().getMessage());
+        return build(HttpStatus.CONFLICT, I18n.t("The operation violates data constraints (the item is in use or a duplicate)"), null);
     }
 
     @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
     ResponseEntity<ApiError> tooLarge(Exception e) {
-        return build(HttpStatus.PAYLOAD_TOO_LARGE, "Plik jest zbyt duży (maksymalnie 3 MB)", null);
+        return build(HttpStatus.PAYLOAD_TOO_LARGE, I18n.t("The file is too large (3 MB maximum)"), null);
     }
 
     @ExceptionHandler(java.util.concurrent.RejectedExecutionException.class)
     ResponseEntity<ApiError> busy(Exception e) {
-        return build(HttpStatus.SERVICE_UNAVAILABLE, "Serwer jest chwilowo przeciążony generowaniem plików. Spróbuj za chwilę.", null);
+        return build(HttpStatus.SERVICE_UNAVAILABLE, I18n.t("The server is busy generating files. Try again in a moment."), null);
     }
 
     @ExceptionHandler(Exception.class)
     ResponseEntity<ApiError> other(Exception e) {
-        log.error("Nieoczekiwany błąd", e);
-        return build(HttpStatus.INTERNAL_SERVER_ERROR, "Wystąpił błąd serwera", null);
+        log.error("Unexpected error", e);
+        return build(HttpStatus.INTERNAL_SERVER_ERROR, I18n.t("A server error occurred"), null);
     }
 }

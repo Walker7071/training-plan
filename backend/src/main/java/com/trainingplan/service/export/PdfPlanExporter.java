@@ -1,5 +1,6 @@
 package com.trainingplan.service.export;
 
+import com.trainingplan.i18n.I18n;
 import com.lowagie.text.*;
 import com.lowagie.text.pdf.*;
 import com.trainingplan.dto.PlanDtos.DayDto;
@@ -28,7 +29,7 @@ public class PdfPlanExporter implements PlanExporter {
 
     @Override
     public byte[] export(PlanDto plan) throws Exception {
-        // Helvetica z kodowaniem CP1250 – obsługuje polskie znaki bez osadzania fontu
+        // Helvetica with CP1250 encoding – supports Polish characters without embedding a font
         BaseFont bf = BaseFont.createFont(BaseFont.HELVETICA, BaseFont.CP1250, BaseFont.NOT_EMBEDDED);
         BaseFont bfBold = BaseFont.createFont(BaseFont.HELVETICA_BOLD, BaseFont.CP1250, BaseFont.NOT_EMBEDDED);
         Font title = new Font(bfBold, 22, Font.NORMAL, BRAND);
@@ -52,15 +53,13 @@ public class PdfPlanExporter implements PlanExporter {
             d.setSpacingBefore(4);
             doc.add(d);
         }
-        String meta = "Właściciel: " + plan.ownerName() + (plan.createdByName() != null ? "  •  Przygotował(a): " + plan.createdByName() : "")
-                + "  •  Dni treningowe: " + plan.days().size();
-        Paragraph mp = new Paragraph(meta, small);
+        Paragraph mp = new Paragraph(PlanFormat.meta(plan), small);
         mp.setSpacingBefore(4);
         mp.setSpacingAfter(10);
         doc.add(mp);
 
         for (DayDto day : plan.days()) {
-            Paragraph dh = new Paragraph("Dzień " + (day.position() + 1) + " – " + day.name(), h2);
+            Paragraph dh = new Paragraph(PlanFormat.dayTitle(day), h2);
             dh.setSpacingBefore(10);
             dh.setSpacingAfter(4);
             dh.setKeepTogether(true);
@@ -71,13 +70,13 @@ public class PdfPlanExporter implements PlanExporter {
                 doc.add(n);
             }
             if (day.exercises().isEmpty()) {
-                doc.add(new Paragraph("Brak ćwiczeń.", small));
+                doc.add(new Paragraph(PlanFormat.noExercises(), small));
                 continue;
             }
             PdfPTable t = new PdfPTable(new float[]{0.6f, 4.2f, 1.5f, 1.2f, 1.6f, 3.6f});
             t.setWidthPercentage(100);
             t.setHeaderRows(1);
-            for (String h : new String[]{"#", "Ćwiczenie", "Serie × powt.", "Przerwa", "Obciążenie", "Mięśnie"}) {
+            for (String h : PlanFormat.heads()) {
                 PdfPCell c = new PdfPCell(new Phrase(h, th));
                 c.setBackgroundColor(HEADER_BG);
                 c.setPadding(5);
@@ -121,7 +120,7 @@ public class PdfPlanExporter implements PlanExporter {
 
         @Override
         public void onEndPage(PdfWriter writer, Document document) {
-            Phrase p = new Phrase("Training Plan  •  strona " + writer.getPageNumber(), font);
+            Phrase p = new Phrase(I18n.t("Training Plan  •  page %s", writer.getPageNumber()), font);
             ColumnText.showTextAligned(writer.getDirectContent(), Element.ALIGN_CENTER, p,
                     (document.right() + document.left()) / 2, document.bottom() - 18, 0);
         }

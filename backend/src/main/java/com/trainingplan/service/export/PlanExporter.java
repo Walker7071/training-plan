@@ -2,9 +2,9 @@ package com.trainingplan.service.export;
 
 import com.trainingplan.dto.PlanDtos.PlanDto;
 
-/** Strategia eksportu planu do konkretnego formatu pliku. Nowy format = nowa implementacja beana. */
+/** Strategy for exporting a plan to a specific file format. A new format = a new bean implementation. */
 public interface PlanExporter {
-    /** Rozszerzenie bez kropki, np. "pdf" – służy też jako klucz formatu. */
+    /** Extension without the dot, e.g. "pdf" – also serves as the format key. */
     String format();
 
     String contentType();

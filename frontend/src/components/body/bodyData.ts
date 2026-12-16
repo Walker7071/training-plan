@@ -1,15 +1,15 @@
 /**
- * Dane geometryczne sylwetki człowieka (widok z przodu i z tyłu).
+ * Geometry of the human figure (front and back views).
  *
- * Wszystkie ścieżki opisują WYŁĄCZNIE prawą połowę ciała (x ≥ 100 w układzie 200×440);
- * lewa połowa powstaje przez odbicie lustrzane (MIRROR). Dzięki temu każdy mięsień jest
- * zdefiniowany raz, a model pozostaje idealnie symetryczny.
+ * All paths describe ONLY the right half of the body (x ≥ 100 in a 200×440 grid);
+ * the left half is created by mirroring (MIRROR). This way every muscle is
+ * defined once and the model stays perfectly symmetric.
  *
- * `code` mięśnia jest identyczny z kolumną `muscles.code` w bazie danych (migracja V2),
- * więc backend i SVG łączy jeden, wspólny słownik.
+ * A muscle's `code` is identical to the `muscles.code` column in the database (migration V2),
+ * so the backend and the SVG share a single vocabulary.
  *
- * Plik używa tylko składni TypeScript możliwej do usunięcia (bez enum), aby skrypt
- * `scripts/export-svg.mjs` mógł go zaimportować bezpośrednio w Node.
+ * This file uses only erasable TypeScript syntax (no enums) so that the
+ * `scripts/export-svg.mjs` script can import it directly in Node.
  */
 
 export type BodyView = 'front' | 'back'
@@ -17,17 +17,17 @@ export type BodyView = 'front' | 'back'
 export interface MuscleShape {
   code: string
   view: BodyView
-  /** ścieżki SVG prawej połowy ciała */
+  /** SVG paths of the right half of the body */
   paths: string[]
 }
 
 export const VIEWBOX = '0 0 200 440'
-/** Transformacja odbijająca prawą połowę na lewą (oś symetrii x = 100). */
+/** Transform that mirrors the right half onto the left (symmetry axis x = 100). */
 export const MIRROR = 'matrix(-1 0 0 1 200 0)'
 
 export const HEAD = { cx: 100, cy: 30, rx: 17, ry: 22 }
 
-/** Zarys sylwetki – prawa połowa (głowa rysowana osobno). */
+/** Figure outline – right half (the head is drawn separately). */
 export const OUTLINE_HALF =
   'M100 52 L109 52 L110 66 C122 72 138 76 147 84 C156 84 162 92 162 102 ' +
   'C163 120 161 140 160 154 C161 175 160 195 158 208 C160 215 162 225 160 238 ' +
@@ -38,7 +38,7 @@ export const OUTLINE_HALF =
   'L108 433 C108 428 108 425 108 416 C108 404 108 390 107 380 C105 360 106 340 107 322 ' +
   'C108 312 108 306 108 296 C105 270 103 240 101 218 L100 214 Z'
 
-/** Rzędy mięśnia prostego brzucha („kaloryfer”) generowane programowo. */
+/** Rows of the rectus abdominis (the "six-pack") generated programmatically. */
 const absRows = [126, 139, 152, 165].map(
   (y) =>
     `M101.5 ${y} C104 ${y - 0.8} 107 ${y - 0.8} 109 ${y + 1} L109 ${y + 11} ` +
@@ -53,7 +53,7 @@ const FOREARM =
   'M145 156 C150 157 157 157 159 156 C160 170 158 190 156 206 C153 207 150 207 148 206 C146 190 144 172 145 156 Z'
 
 export const MUSCLES: MuscleShape[] = [
-  // ───────────── PRZÓD ─────────────
+  // ───────────── FRONT ─────────────
   { code: 'neck', view: 'front', paths: ['M108.5 52 C110 60 108 68 102 76 C101.5 70 103 60 104 54 Z'] },
   {
     code: 'trapezius',
@@ -114,7 +114,7 @@ export const MUSCLES: MuscleShape[] = [
     paths: ['M122.5 328 C127 330 130 336 130 345 C130 358 127 372 124 384 C122 385 121 385 120.5 384 C122 365 123 345 122.5 328 Z'],
   },
 
-  // ───────────── TYŁ ─────────────
+  // ───────────── BACK ─────────────
   {
     code: 'neck',
     view: 'back',
@@ -175,33 +175,33 @@ export const MUSCLES: MuscleShape[] = [
   },
 ]
 
-/** Polskie nazwy – używane do podpowiedzi przy najechaniu i w legendzie. */
+/** English muscle names (the source text for translation – see `lib/muscles.ts`). Kept free of i18n imports: the SVG export script runs this file in plain Node. */
 export const MUSCLE_NAMES: Record<string, string> = {
-  neck: 'Szyja',
-  trapezius: 'Mięsień czworoboczny (kaptury)',
-  'deltoid-anterior': 'Barki – przód',
-  'deltoid-lateral': 'Barki – bok',
-  'deltoid-posterior': 'Barki – tył',
-  chest: 'Klatka piersiowa',
-  'serratus-anterior': 'Zębaty przedni',
-  lats: 'Najszerszy grzbietu',
-  rhomboids: 'Równoległoboczne',
+  neck: 'Neck',
+  trapezius: 'Trapezius',
+  'deltoid-anterior': 'Front deltoid',
+  'deltoid-lateral': 'Lateral deltoid',
+  'deltoid-posterior': 'Rear deltoid',
+  chest: 'Chest',
+  'serratus-anterior': 'Serratus anterior',
+  lats: 'Lats',
+  rhomboids: 'Rhomboids',
   biceps: 'Biceps',
   triceps: 'Triceps',
-  forearms: 'Przedramiona',
-  abs: 'Mięśnie brzucha',
-  obliques: 'Mięśnie skośne',
-  'lower-back': 'Dolny odcinek grzbietu',
-  'hip-flexors': 'Zginacze bioder',
-  glutes: 'Pośladki',
-  quadriceps: 'Czworogłowy uda',
-  hamstrings: 'Dwugłowy uda',
-  adductors: 'Przywodziciele',
-  calves: 'Łydki',
-  'tibialis-anterior': 'Piszczelowy przedni',
+  forearms: 'Forearms',
+  abs: 'Abs',
+  obliques: 'Obliques',
+  'lower-back': 'Lower back',
+  'hip-flexors': 'Hip flexors',
+  glutes: 'Glutes',
+  quadriceps: 'Quadriceps',
+  hamstrings: 'Hamstrings',
+  adductors: 'Adductors',
+  calves: 'Calves',
+  'tibialis-anterior': 'Tibialis anterior',
 }
 
-/** Widok, w którym mięsień jest najlepiej widoczny (do automatycznego przełączania przód/tył). */
+/** The view in which a muscle is best visible (for automatic front/back switching). */
 export function primaryViewOf(code: string): BodyView {
   const views = new Set(MUSCLES.filter((m) => m.code === code).map((m) => m.view))
   return views.has('front') ? 'front' : 'back'

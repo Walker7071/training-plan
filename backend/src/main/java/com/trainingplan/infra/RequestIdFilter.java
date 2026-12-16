@@ -14,7 +14,7 @@ import java.io.IOException;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-/** Nadaje każdemu żądaniu identyfikator (X-Request-Id), widoczny w logach (MDC) i w odpowiedzi – ułatwia diagnozę. */
+/** Assigns every request an identifier (X-Request-Id), visible in logs (MDC) and in the response – eases diagnosis. */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class RequestIdFilter extends OncePerRequestFilter {

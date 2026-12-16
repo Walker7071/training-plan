@@ -17,7 +17,9 @@ public final class ExerciseDtos {
 
     public record ExerciseMuscleDto(String muscleCode, String muscleName, MuscleRole role) {}
 
-    public record ExerciseDto(Long id, String name, String description, String instructions, String videoUrl, String imageUrl, Equipment equipment,
+    /** {@code name/description/instructions} are localized for the request; the {@code *En/*Pl} fields are the raw stored texts (for the admin form). */
+    public record ExerciseDto(Long id, String name, String description, String instructions, String nameEn, String descriptionEn, String instructionsEn,
+                              String namePl, String descriptionPl, String instructionsPl, String videoUrl, String imageUrl, Equipment equipment,
                               Difficulty difficulty, ExerciseCategory category, ApprovalStatus status,
                               String rejectionReason, Long createdById, String createdByName,
                               List<ExerciseMuscleDto> muscles) {}
@@ -28,11 +30,14 @@ public final class ExerciseDtos {
             @NotBlank @Size(max = 150) String name,
             @Size(max = 2000) String description,
             @Size(max = 4000) String instructions,
-            @Size(max = 500) @Pattern(regexp = "^(https?://[^\\s]+)?$", message = "Podaj poprawny adres http(s)://") String videoUrl,
+            @Size(max = 150) String namePl,
+            @Size(max = 2000) String descriptionPl,
+            @Size(max = 4000) String instructionsPl,
+            @Size(max = 500) @Pattern(regexp = "^(https?://[^\\s]+)?$", message = "Enter a valid http(s):// address") String videoUrl,
             @NotNull Equipment equipment,
             @NotNull Difficulty difficulty,
             @NotNull ExerciseCategory category,
-            @NotEmpty(message = "Wybierz co najmniej jeden mięsień") @Valid List<MuscleAssignment> muscles) {}
+            @NotEmpty(message = "Select at least one muscle") @Valid List<MuscleAssignment> muscles) {}
 
     public record RejectRequest(@Size(max = 500) String reason) {}
 }

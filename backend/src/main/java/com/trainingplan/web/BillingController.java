@@ -34,7 +34,7 @@ public class BillingController {
         return Map.of("url", billing.portalUrl(me));
     }
 
-    /** Publiczny, ale chroniony podpisem Stripe (nagłówek Stripe-Signature). */
+    /** Public, but protected by the Stripe signature (Stripe-Signature header). */
     @PostMapping("/webhook")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void webhook(@RequestBody String payload, @RequestHeader(value = "Stripe-Signature", required = false) String signature) {

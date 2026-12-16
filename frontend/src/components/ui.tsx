@@ -1,5 +1,6 @@
 import { useEffect, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes, forwardRef } from 'react'
 import { AlertCircle, Inbox, X } from 'lucide-react'
+import { t } from '../i18n'
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
@@ -104,7 +105,7 @@ export function Badge({ tone = 'slate', children }: { tone?: Tone; children: Rea
   )
 }
 
-export function Spinner({ label = 'Ładowanie…' }: { label?: string }) {
+export function Spinner({ label = t('Loading…') }: { label?: string }) {
   return (
     <div className="flex items-center justify-center gap-2.5 py-14 text-sm text-slate-500" role="status">
       <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-blue-500 dark:border-white/15 dark:border-t-blue-300" />
@@ -179,7 +180,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
           <h2 className="font-display text-2xl font-medium tracking-tight">{title}</h2>
           <button
             onClick={onClose}
-            aria-label="Zamknij"
+            aria-label={t('Close')}
             className="rounded-full p-2 text-slate-500 transition-colors hover:bg-slate-900/5 hover:text-slate-900 dark:hover:bg-white/10 dark:hover:text-white"
           >
             <X className="h-4 w-4" />

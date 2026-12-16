@@ -6,26 +6,27 @@ import type { Difficulty, Equipment, Exercise, ExerciseCategory, Page } from '..
 import { CATEGORY, DIFFICULTY, EQUIPMENT, STATUS, enumOptions } from '../lib/labels'
 import { useDebounced } from '../lib/hooks'
 import BodyMap, { BodyLegend, muscleValues } from './body/BodyMap'
-import { MUSCLE_NAMES } from './body/bodyData'
+import { muscleName } from '../lib/muscles'
 import { Badge, Button, Card, Empty, Input, Select, Spinner, cx } from './ui'
 import TutorialLink from './Tutorial'
 import { useAuth } from '../auth/AuthContext'
+import { t } from '../i18n'
 
 interface Props {
-  /** tryb wyboru (edytor planu / dziennik): pokazuje przycisk dodania przy każdym ćwiczeniu */
+  /** picker mode (plan editor / log): shows an add button on every exercise */
   onPick?: (ex: Exercise) => void
   pickLabel?: string
-  /** dodatkowe akcje przy ćwiczeniu (edycja, usuwanie…) */
+  /** extra actions on an exercise (edit, delete…) */
   actions?: (ex: Exercise) => ReactNode
-  /** tylko zatwierdzone + moje (domyślnie); admin może filtrować po statusie */
+  /** approved + mine only (default); an admin can filter by status */
   compact?: boolean
 }
 
 /**
- * Przeglądarka bazy ćwiczeń z modelem człowieka: najechanie lub kliknięcie ćwiczenia
- * podświetla zaangażowane mięśnie, a kliknięcie mięśnia na sylwetce filtruje listę.
+ * Exercise library browser with the human model: hovering or clicking an exercise
+ * highlights the muscles involved, and clicking a muscle on the figure filters the list.
  */
-export default function ExerciseBrowser({ onPick, pickLabel = 'Dodaj', actions, compact }: Props) {
+export default function ExerciseBrowser({ onPick, pickLabel = t('Add'), actions, compact }: Props) {
   const { hasRole } = useAuth()
   const [q, setQ] = useState('')
   const [equipment, setEquipment] = useState<Equipment | ''>('')
@@ -67,7 +68,7 @@ export default function ExerciseBrowser({ onPick, pickLabel = 'Dodaj', actions, 
                 </div>
               </>
             ) : (
-              <div className="text-xs text-slate-500">Najedź na ćwiczenie, aby zobaczyć zaangażowane mięśnie – lub kliknij mięsień, by filtrować listę.</div>
+              <div className="text-xs text-slate-500">{t('Hover an exercise to see the muscles involved – or click a muscle to filter the list.')}</div>
             )}
           </div>
           <BodyMap values={values} selected={muscle} onSelect={(c) => reset(setMuscle)(muscle === c ? null : c)} />
@@ -77,10 +78,10 @@ export default function ExerciseBrowser({ onPick, pickLabel = 'Dodaj', actions, 
           {muscle && (
             <div className="mt-3 flex items-center justify-between rounded-lg bg-blue-50 px-3 py-1.5 text-sm dark:bg-blue-950/50">
               <span>
-                Filtr: <b>{MUSCLE_NAMES[muscle] ?? muscle}</b>
+                {t('Filter:')} <b>{muscleName(muscle)}</b>
               </span>
               <button className="text-blue-700 hover:underline dark:text-blue-300" onClick={() => reset(setMuscle)(null)}>
-                wyczyść
+                {t('clear')}
               </button>
             </div>
           )}
@@ -89,42 +90,42 @@ export default function ExerciseBrowser({ onPick, pickLabel = 'Dodaj', actions, 
 
       <div className="min-w-0">
         <div className="mb-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-          <Input placeholder="Szukaj ćwiczenia…" value={q} onChange={(e) => reset(setQ)(e.target.value)} aria-label="Szukaj ćwiczenia" className="xl:col-span-2" />
-          <Select value={equipment} onChange={(e) => reset(setEquipment)(e.target.value as Equipment | '')} aria-label="Sprzęt">
-            <option value="">Cały sprzęt</option>
+          <Input placeholder={t('Search exercises…')} value={q} onChange={(e) => reset(setQ)(e.target.value)} aria-label={t('Search exercises')} className="xl:col-span-2" />
+          <Select value={equipment} onChange={(e) => reset(setEquipment)(e.target.value as Equipment | '')} aria-label={t('Equipment')}>
+            <option value="">{t('All equipment')}</option>
             {enumOptions(EQUIPMENT).map((o) => (
               <option key={o.value} value={o.value}>{o.label}</option>
             ))}
           </Select>
-          <Select value={difficulty} onChange={(e) => reset(setDifficulty)(e.target.value as Difficulty | '')} aria-label="Poziom">
-            <option value="">Każdy poziom</option>
+          <Select value={difficulty} onChange={(e) => reset(setDifficulty)(e.target.value as Difficulty | '')} aria-label={t('Level')}>
+            <option value="">{t('Any level')}</option>
             {enumOptions(DIFFICULTY).map((o) => (
               <option key={o.value} value={o.value}>{o.label}</option>
             ))}
           </Select>
-          <Select value={category} onChange={(e) => reset(setCategory)(e.target.value as ExerciseCategory | '')} aria-label="Kategoria">
-            <option value="">Każda kategoria</option>
+          <Select value={category} onChange={(e) => reset(setCategory)(e.target.value as ExerciseCategory | '')} aria-label={t('Category')}>
+            <option value="">{t('Any category')}</option>
             {enumOptions(CATEGORY).map((o) => (
               <option key={o.value} value={o.value}>{o.label}</option>
             ))}
           </Select>
           {hasRole('ADMIN') && (
             <Select value={status} onChange={(e) => reset(setStatus)(e.target.value)} aria-label="Status">
-              <option value="">Każdy status</option>
+              <option value="">{t('Any status')}</option>
               {enumOptions(STATUS).map((o) => (
                 <option key={o.value} value={o.value}>{o.label}</option>
               ))}
             </Select>
           )}
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" className="h-4 w-4 accent-[var(--color-blue-500)]" checked={mine} onChange={(e) => reset(setMine)(e.target.checked)} /> Tylko moje zgłoszenia
+            <input type="checkbox" className="h-4 w-4 accent-[var(--color-blue-500)]" checked={mine} onChange={(e) => reset(setMine)(e.target.checked)} /> {t('My submissions only')}
           </label>
         </div>
 
         {list.isLoading ? (
           <Spinner />
         ) : !list.data?.content.length ? (
-          <Empty title="Brak ćwiczeń spełniających kryteria" />
+          <Empty title={t('No exercises match your filters')} />
         ) : (
           <>
             <ul className={cx('grid gap-2', !compact && '2xl:grid-cols-2')}>
@@ -171,11 +172,11 @@ export default function ExerciseBrowser({ onPick, pickLabel = 'Dodaj', actions, 
                   </div>
                   {selected?.id === ex.id && (
                     <div className="mt-2 space-y-1.5 border-t border-slate-100 pt-2 text-sm dark:border-slate-800">
-                      {ex.imageUrl && <img src={ex.imageUrl} alt={`Zdjęcie: ${ex.name}`} loading="lazy" className="max-h-64 w-full rounded-xl object-cover" />}
+                      {ex.imageUrl && <img src={ex.imageUrl} alt={t('Photo: {name}', { name: ex.name })} loading="lazy" className="max-h-64 w-full rounded-xl object-cover" />}
                       {ex.description && <p>{ex.description}</p>}
                       {ex.instructions && <p className="whitespace-pre-line text-slate-600 dark:text-slate-300">{ex.instructions}</p>}
-                      {ex.rejectionReason && <p className="text-red-600">Powód odrzucenia: {ex.rejectionReason}</p>}
-                      {ex.createdByName && <p className="text-xs text-slate-500">Autor: {ex.createdByName}</p>}
+                      {ex.rejectionReason && <p className="text-red-600">{t('Rejection reason:')} {ex.rejectionReason}</p>}
+                      {ex.createdByName && <p className="text-xs text-slate-500">{t('Author:')} {ex.createdByName}</p>}
                     </div>
                   )}
                 </li>
@@ -183,14 +184,14 @@ export default function ExerciseBrowser({ onPick, pickLabel = 'Dodaj', actions, 
             </ul>
             <div className="mt-3 flex items-center justify-between text-sm text-slate-500">
               <span>
-                {list.data.totalElements} ćwiczeń · strona {list.data.number + 1} z {Math.max(1, list.data.totalPages)}
+                {list.data.totalElements} {t('exercises · page')} {list.data.number + 1} {t('of')} {Math.max(1, list.data.totalPages)}
               </span>
               <div className="flex gap-2">
                 <Button variant="secondary" size="sm" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
-                  <ChevronLeft className="h-3.5 w-3.5" /> Poprzednia
+                  <ChevronLeft className="h-3.5 w-3.5" /> {t('Previous')}
                 </Button>
                 <Button variant="secondary" size="sm" disabled={page + 1 >= list.data.totalPages} onClick={() => setPage((p) => p + 1)}>
-                  Następna <ChevronRight className="h-3.5 w-3.5" />
+                  {t('Next')} <ChevronRight className="h-3.5 w-3.5" />
                 </Button>
               </div>
             </div>

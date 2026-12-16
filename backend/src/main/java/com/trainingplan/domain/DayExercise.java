@@ -46,7 +46,7 @@ public class DayExercise {
     @Column(name = "target_rpe")
     private BigDecimal targetRpe;
 
-    /** Ćwiczenia z tym samym numerem w obrębie dnia tworzą superserię. */
+    /** Exercises with the same number within a day form a superset. */
     @Column(name = "superset_group")
     private Integer supersetGroup;
 

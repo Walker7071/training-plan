@@ -8,7 +8,7 @@ import com.trainingplan.web.ApiException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-/** Centralne reguły: kto może widzieć dane danego użytkownika (on sam lub jego aktywny trener). Dostęp trenera jest rejestrowany. */
+/** Central rules: who may see a user's data (the user themself or their active trainer). Trainer access is logged. */
 @Service
 @RequiredArgsConstructor
 public class AccessService {
@@ -21,13 +21,13 @@ public class AccessService {
     }
 
     public void requireAccessToUser(AuthUser me, Long targetUserId) {
-        if (!canAccessUser(me, targetUserId)) throw ApiException.notFound("Zasób");
+        if (!canAccessUser(me, targetUserId)) throw ApiException.notFound("Resource");
         audit.recordAccess(me.id(), targetUserId, AuditService.currentRequest());
     }
 
     public void requireActiveClient(AuthUser trainer, Long clientId) {
         if (!relations.existsByTrainerIdAndClientIdAndStatus(trainer.id(), clientId, InvitationStatus.ACTIVE)) {
-            throw ApiException.notFound("Podopieczny");
+            throw ApiException.notFound("Client");
         }
         audit.recordAccess(trainer.id(), clientId, AuditService.currentRequest());
     }

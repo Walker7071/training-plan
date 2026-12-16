@@ -10,7 +10,7 @@ export interface PublicConfig {
   freeClientLimit: number
 }
 
-/** Publiczna konfiguracja serwera (włączone funkcje: push, płatności…). */
+/** Public server configuration (enabled features: push, payments…). */
 export function usePublicConfig() {
   return useQuery({
     queryKey: ['public-config'],

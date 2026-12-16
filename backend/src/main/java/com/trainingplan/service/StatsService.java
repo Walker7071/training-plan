@@ -24,7 +24,7 @@ public class StatsService {
     private final WorkoutSessionRepository sessions;
     private final WorkoutSetRepository sets;
 
-    /** Szacowane 1RM wg wzoru Epleya. */
+    /** Estimated 1RM using the Epley formula. */
     public static double estimateOneRm(double weight, int reps) {
         return reps <= 1 ? weight : weight * (1 + reps / 30.0);
     }
@@ -93,7 +93,7 @@ public class StatsService {
         return out;
     }
 
-    /** Najlepszy wynik (szacowane 1RM) dla każdego ćwiczenia, od najświeższych. */
+    /** Best result (estimated 1RM) for each exercise, most recent first. */
     public List<RecordDto> records(Long userId, int limit) {
         record Best(Exercise ex, double max, double e1rm, Instant when) {}
         Map<Long, Best> best = new HashMap<>();
@@ -114,7 +114,7 @@ public class StatsService {
         return best.values().stream()
                 .sorted(Comparator.comparing(Best::when).reversed())
                 .limit(limit)
-                .map(b -> new RecordDto(b.ex().getId(), b.ex().getName(), round(b.max()), round(b.e1rm()),
+                .map(b -> new RecordDto(b.ex().getId(), b.ex().displayName(), round(b.max()), round(b.e1rm()),
                         b.when().atZone(ZONE).toLocalDate().toString()))
                 .toList();
     }

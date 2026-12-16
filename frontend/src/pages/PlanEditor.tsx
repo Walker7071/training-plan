@@ -23,13 +23,14 @@ import { api, downloadFile, errorMessage } from '../api/client'
 import type { Day, DayExerciseRequest, Exercise, ExerciseMuscle, MuscleVolume, Plan, Workout } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 import BodyMap, { BodyLegend, muscleValues } from '../components/body/BodyMap'
-import { MUSCLE_NAMES } from '../components/body/bodyData'
+import { muscleName } from '../lib/muscles'
 import ExerciseBrowser from '../components/ExerciseBrowser'
 import TutorialLink from '../components/Tutorial'
 import { Check, Download, GripVertical, Link2, Pencil, Play, Plus, X } from 'lucide-react'
 import { Badge, Button, Card, Empty, ErrorBox, Field, Input, Modal, Spinner, Textarea, Tabs, cx } from '../components/ui'
+import { t } from '../i18n'
 
-// ───────────────────────── model robocze (szkic dnia) ─────────────────────────
+// ───────────────────────── working model (day draft) ─────────────────────────
 
 interface DraftEx {
   key: string
@@ -75,13 +76,13 @@ const toDraft = (d: Day): Draft => ({
   })),
 })
 
-/** Postać porównywalna (bez kluczy technicznych), do wykrywania niezapisanych zmian. */
+/** A comparable form (without technical keys), used to detect unsaved changes. */
 const fingerprint = (d: Draft) => JSON.stringify({ ...d, exercises: d.exercises.map(({ key: _key, muscles: _m, name: _n, videoUrl: _v, ...rest }) => rest) })
 
 const numOrNull = (v: number | '') => (v === '' ? null : v)
 function toRequest(d: Draft) {
   return {
-    name: d.name.trim() || 'Dzień',
+    name: d.name.trim() || t('Day'),
     notes: d.notes.trim() || null,
     exercises: d.exercises.map<DayExerciseRequest>((e) => ({
       exerciseId: e.exerciseId,
@@ -146,7 +147,7 @@ function SortableDayTab({ day, active, dirty, onClick }: { day: Day; active: boo
       {...listeners}
       onClick={onClick}
       style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.6 : 1 }}
-      title="Przeciągnij, aby zmienić kolejność dni"
+      title={t('Drag to reorder days')}
       className={cx(
         'shrink-0 cursor-grab rounded-full border px-4 py-1.5 text-sm font-medium transition-colors active:cursor-grabbing',
         active
@@ -155,7 +156,7 @@ function SortableDayTab({ day, active, dirty, onClick }: { day: Day; active: boo
       )}
     >
       {day.name}
-      {dirty && <span className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-amber-400 align-middle" aria-label="niezapisane zmiany" />}
+      {dirty && <span className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-amber-400 align-middle" aria-label={t('unsaved changes')} />}
     </button>
   )
 }
@@ -177,7 +178,7 @@ function SortableExerciseRow({ ex, index, onChange, onRemove, onHover }: {
       className="group/row rounded-2xl border border-slate-200 bg-white/80 p-4 transition-colors hover:border-blue-400/40 dark:border-white/[0.07] dark:bg-white/[0.03] dark:hover:border-blue-300/25"
     >
       <div className="flex items-start gap-2 sm:items-center">
-        <button {...attributes} {...listeners} aria-label="Przeciągnij ćwiczenie" className="cursor-grab select-none rounded-md p-1 text-slate-400 hover:bg-slate-900/5 hover:text-slate-700 active:cursor-grabbing dark:hover:bg-white/10 dark:hover:text-slate-200"><GripVertical className="h-4 w-4" /></button>
+        <button {...attributes} {...listeners} aria-label={t('Drag exercise')} className="cursor-grab select-none rounded-md p-1 text-slate-400 hover:bg-slate-900/5 hover:text-slate-700 active:cursor-grabbing dark:hover:bg-white/10 dark:hover:text-slate-200"><GripVertical className="h-4 w-4" /></button>
         <span className="num grid h-7 w-7 shrink-0 place-items-center rounded-full bg-blue-500/10 font-display text-sm font-semibold text-blue-700 ring-1 ring-inset ring-blue-500/30 dark:text-blue-300">{index + 1}</span>
         <div className="min-w-0 flex-1">
           <div className="font-display text-lg font-medium leading-tight tracking-tight sm:truncate">{ex.name}</div>
@@ -186,19 +187,19 @@ function SortableExerciseRow({ ex, index, onChange, onRemove, onHover }: {
             <TutorialLink name={ex.name} videoUrl={ex.videoUrl} compact />
           </div>
         </div>
-        {ex.supersetGroup !== '' && <Badge tone="amber">superseria {ex.supersetGroup}</Badge>}
-        <Button size="sm" variant="ghost" onClick={onRemove} aria-label={`Usuń ${ex.name}`}><X className="h-4 w-4" /></Button>
+        {ex.supersetGroup !== '' && <Badge tone="amber">{t('superset')} {ex.supersetGroup}</Badge>}
+        <Button size="sm" variant="ghost" onClick={onRemove} aria-label={t('Remove {name}', { name: ex.name })}><X className="h-4 w-4" /></Button>
       </div>
       <div className="mt-3 flex flex-wrap items-end gap-2.5 sm:pl-9">
-        <NumInput label="Serie" value={ex.sets} min={1} max={20} width="w-14" onChange={(v) => onChange({ sets: v === '' ? 1 : v })} />
-        <NumInput label="Powt. od" value={ex.repsMin} min={1} max={100} width="w-16" onChange={(v) => onChange({ repsMin: v === '' ? 1 : v })} />
-        <NumInput label="do" value={ex.repsMax} min={1} max={100} width="w-16" onChange={(v) => onChange({ repsMax: v === '' ? 1 : v })} />
-        <NumInput label="Przerwa (s)" value={ex.restSeconds} min={0} max={900} step={15} width="w-20" onChange={(v) => onChange({ restSeconds: v })} />
-        <NumInput label="Ciężar (kg)" value={ex.targetWeight} min={0} max={1000} step={0.5} width="w-20" onChange={(v) => onChange({ targetWeight: v })} />
+        <NumInput label={t('Sets')} value={ex.sets} min={1} max={20} width="w-14" onChange={(v) => onChange({ sets: v === '' ? 1 : v })} />
+        <NumInput label={t('Reps from')} value={ex.repsMin} min={1} max={100} width="w-16" onChange={(v) => onChange({ repsMin: v === '' ? 1 : v })} />
+        <NumInput label={t('to')} value={ex.repsMax} min={1} max={100} width="w-16" onChange={(v) => onChange({ repsMax: v === '' ? 1 : v })} />
+        <NumInput label={t('Rest (s)')} value={ex.restSeconds} min={0} max={900} step={15} width="w-20" onChange={(v) => onChange({ restSeconds: v })} />
+        <NumInput label={t('Load (kg)')} value={ex.targetWeight} min={0} max={1000} step={0.5} width="w-20" onChange={(v) => onChange({ targetWeight: v })} />
         <NumInput label="RPE" value={ex.targetRpe} min={1} max={10} step={0.5} width="w-14" onChange={(v) => onChange({ targetRpe: v })} />
-        <NumInput label="Superseria" value={ex.supersetGroup} min={1} max={20} width="w-16" placeholder="–" onChange={(v) => onChange({ supersetGroup: v })} />
+        <NumInput label={t('Superset')} value={ex.supersetGroup} min={1} max={20} width="w-16" placeholder="–" onChange={(v) => onChange({ supersetGroup: v })} />
         <label className="block min-w-[10rem] flex-1 text-[11px] font-medium uppercase tracking-wide text-slate-500">
-          Uwagi
+          {t('Notes')}
           <input
             value={ex.notes}
             maxLength={500}
@@ -211,7 +212,7 @@ function SortableExerciseRow({ ex, index, onChange, onRemove, onHover }: {
   )
 }
 
-// ───────────────────────── strona ─────────────────────────
+// ───────────────────────── page ─────────────────────────
 
 export default function PlanEditor() {
   const { id } = useParams()
@@ -278,7 +279,7 @@ export default function PlanEditor() {
   }
   const fail = (e: unknown) => setMessage({ tone: 'error', text: errorMessage(e) })
 
-  // ── mutacje ──
+  // ── mutations ──
   const saveMeta = useMutation({
     mutationFn: async (m: { name: string; description: string }) => (await api.put<Plan>(`/plans/${planId}`, m)).data,
     onSuccess: (p) => {
@@ -288,7 +289,7 @@ export default function PlanEditor() {
     onError: fail,
   })
   const addDay = useMutation({
-    mutationFn: async () => (await api.post<Plan>(`/plans/${planId}/days`, { name: `Dzień ${days.length + 1}`, exercises: [] })).data,
+    mutationFn: async () => (await api.post<Plan>(`/plans/${planId}/days`, { name: t('Day {n}', { n: days.length + 1 }), exercises: [] })).data,
     onSuccess: (p) => {
       applyPlan(p)
       setActiveId(p.days[p.days.length - 1].id)
@@ -370,7 +371,7 @@ export default function PlanEditor() {
     setExportBusy(true)
     setMessage(null)
     try {
-      await saveAllDirty() // eksport dotyczy zapisanej wersji – zapisz zmiany najpierw
+      await saveAllDirty() // the export covers the saved version – save changes first
       await downloadFile(`/plans/${planId}/export?format=${format}`)
     } catch (e) {
       fail(e)
@@ -422,21 +423,21 @@ export default function PlanEditor() {
     setAddedCount((n) => n + 1)
   }
 
-  // ── mapa ──
+  // ── map ──
   const dayVolume = draft ? draftVolume(draft) : {}
   const planVolume = volumeQuery.data?.total ?? {}
   const heat = mapScope === 'day' ? dayVolume : planVolume
   const hoveredValues = hoverRow ? muscleValues(hoverRow.muscles) : null
 
   if (planQuery.isLoading) return <Spinner />
-  if (planQuery.isError || !plan) return <ErrorBox message={planQuery.isError ? errorMessage(planQuery.error) : 'Nie znaleziono planu'} />
+  if (planQuery.isError || !plan) return <ErrorBox message={planQuery.isError ? errorMessage(planQuery.error) : t('Plan not found')} />
 
   const isOwner = plan.ownerId === user?.id
   const shareUrl = plan.shareToken ? `${window.location.origin}/p/${plan.shareToken}` : null
 
   return (
     <div>
-      {/* nagłówek */}
+      {/* header */}
       <div className="mb-7 flex flex-wrap items-start justify-between gap-4 animate-rise">
         <div className="min-w-0">
           {meta ? (
@@ -448,26 +449,26 @@ export default function PlanEditor() {
               }}
             >
               <Input value={meta.name} onChange={(e) => setMeta({ ...meta, name: e.target.value })} maxLength={120} required autoFocus className="text-lg font-bold" />
-              <Textarea value={meta.description} onChange={(e) => setMeta({ ...meta, description: e.target.value })} rows={2} placeholder="Opis planu" />
+              <Textarea value={meta.description} onChange={(e) => setMeta({ ...meta, description: e.target.value })} rows={2} placeholder={t('Plan description')} />
               <div className="flex gap-2">
-                <Button size="sm" type="submit" disabled={saveMeta.isPending || !meta.name.trim()}>Zapisz</Button>
-                <Button size="sm" type="button" variant="secondary" onClick={() => setMeta(null)}>Anuluj</Button>
+                <Button size="sm" type="submit" disabled={saveMeta.isPending || !meta.name.trim()}>{t('Save')}</Button>
+                <Button size="sm" type="button" variant="secondary" onClick={() => setMeta(null)}>{t('Cancel')}</Button>
               </div>
             </form>
           ) : (
             <>
               <h1 className="flex items-center gap-2 font-display text-4xl font-medium leading-tight tracking-tight">
                 {plan.name}
-                <button className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-900/5 hover:text-slate-800 dark:hover:bg-white/10 dark:hover:text-white" aria-label="Zmień nazwę i opis" onClick={() => setMeta({ name: plan.name, description: plan.description ?? '' })}><Pencil className="h-4 w-4" /></button>
+                <button className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-900/5 hover:text-slate-800 dark:hover:bg-white/10 dark:hover:text-white" aria-label={t('Rename and edit description')} onClick={() => setMeta({ name: plan.name, description: plan.description ?? '' })}><Pencil className="h-4 w-4" /></button>
               </h1>
               {plan.description && <p className="mt-0.5 text-sm text-slate-500">{plan.description}</p>}
-              {!isOwner && <p className="mt-1 text-sm text-amber-700 dark:text-amber-300">Plan podopiecznego: <b>{plan.ownerName}</b></p>}
-              {plan.createdByName && isOwner && <p className="mt-1 text-sm text-slate-500">Przygotował(a) trener: {plan.createdByName}</p>}
+              {!isOwner && <p className="mt-1 text-sm text-amber-700 dark:text-amber-300">{t("Client's plan:")} <b>{plan.ownerName}</b></p>}
+              {plan.createdByName && isOwner && <p className="mt-1 text-sm text-slate-500">{t('Prepared by trainer:')} {plan.createdByName}</p>}
             </>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center overflow-hidden rounded-xl border border-slate-300 dark:border-white/10" role="group" aria-label="Eksport planu">
+          <div className="flex items-center overflow-hidden rounded-xl border border-slate-300 dark:border-white/10" role="group" aria-label={t('Export plan')}>
             <span className="flex items-center pl-3 pr-1 text-slate-400"><Download className="h-3.5 w-3.5" /></span>
             {(['pdf', 'docx', 'txt'] as const).map((f) => (
               <button
@@ -481,32 +482,32 @@ export default function PlanEditor() {
             ))}
           </div>
           <Button variant="secondary" onClick={() => share.mutate(!plan.shareToken)} disabled={share.isPending}>
-            <Link2 className="h-4 w-4" /> {plan.shareToken ? 'Wyłącz udostępnianie' : 'Udostępnij'}
+            <Link2 className="h-4 w-4" /> {plan.shareToken ? t('Stop sharing') : t('Share')}
           </Button>
-          <Button variant="secondary" onClick={() => duplicatePlan.mutate()} disabled={duplicatePlan.isPending}>Duplikuj</Button>
+          <Button variant="secondary" onClick={() => duplicatePlan.mutate()} disabled={duplicatePlan.isPending}>{t('Duplicate')}</Button>
           <Button
             variant="ghost"
             onClick={() => {
-              if (confirm(`Usunąć plan „${plan.name}” razem ze wszystkimi dniami?`)) deletePlan.mutate()
+              if (confirm(t('Delete the plan “{name}” together with all its days?', { name: plan.name }))) deletePlan.mutate()
             }}
           >
-            Usuń
+            {t('Delete')}
           </Button>
         </div>
       </div>
 
       {shareUrl && (
         <div className="mb-5 flex flex-wrap items-center gap-3 rounded-2xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-3 text-sm">
-          <span>Publiczny link (tylko do odczytu):</span>
+          <span>{t('Public link (read-only):')}</span>
           <input readOnly value={shareUrl} onFocus={(e) => e.target.select()} className="min-w-[16rem] flex-1 rounded-lg border border-emerald-500/30 bg-white/70 px-3 py-1.5 text-xs dark:bg-slate-900/60" />
-          <Button size="sm" variant="secondary" onClick={() => navigator.clipboard?.writeText(shareUrl)}>Kopiuj</Button>
+          <Button size="sm" variant="secondary" onClick={() => navigator.clipboard?.writeText(shareUrl)}>{t('Copy')}</Button>
         </div>
       )}
       {message && <div className="mb-3"><ErrorBox message={message.text} /></div>}
 
       <div className="grid gap-4 xl:grid-cols-[1fr_320px]">
         <div className="min-w-0">
-          {/* zakładki dni */}
+          {/* day tabs */}
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDaysDragEnd}>
               <SortableContext items={days.map((d) => d.id)} strategy={horizontalListSortingStrategy}>
@@ -517,52 +518,52 @@ export default function PlanEditor() {
                 </div>
               </SortableContext>
             </DndContext>
-            <Button size="sm" variant="secondary" onClick={() => addDay.mutate()} disabled={addDay.isPending}><Plus className="h-3.5 w-3.5" /> Dzień</Button>
+            <Button size="sm" variant="secondary" onClick={() => addDay.mutate()} disabled={addDay.isPending}><Plus className="h-3.5 w-3.5" /> {t('Day')}</Button>
           </div>
 
           {!activeDay || !draft ? (
-            <Empty title="Plan nie ma jeszcze dni treningowych">
-              <Button onClick={() => addDay.mutate()}>Dodaj pierwszy dzień</Button>
+            <Empty title={t('This plan has no training days yet')}>
+              <Button onClick={() => addDay.mutate()}>{t('Add the first day')}</Button>
             </Empty>
           ) : (
             <Card>
               <div className="mb-3 flex flex-wrap items-end gap-3">
                 <div className="min-w-[12rem] flex-1">
-                  <Field label="Nazwa dnia">
+                  <Field label={t('Day name')}>
                     <Input value={draft.name} maxLength={100} onChange={(e) => updateDraft((d) => ({ ...d, name: e.target.value }))} />
                   </Field>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Button onClick={() => saveDay.mutate({ dayId: activeDay.id, d: draft })} disabled={!isDirty(activeDay) || saveDay.isPending}>
-                    {saveDay.isPending ? 'Zapisywanie…' : isDirty(activeDay) ? 'Zapisz dzień' : <><Check className="h-4 w-4" /> Zapisano</>}
+                    {saveDay.isPending ? t('Saving…') : isDirty(activeDay) ? t('Save day') : <><Check className="h-4 w-4" /> {t('Saved')}</>}
                   </Button>
                   {isDirty(activeDay) && (
-                    <Button variant="secondary" onClick={() => setDrafts((p) => { const n = { ...p }; delete n[activeDay.id]; return n })}>Cofnij zmiany</Button>
+                    <Button variant="secondary" onClick={() => setDrafts((p) => { const n = { ...p }; delete n[activeDay.id]; return n })}>{t('Undo changes')}</Button>
                   )}
                   {isOwner && (
-                    <Button variant="secondary" disabled={startWorkout.isPending || isDirty(activeDay) || !activeDay.exercises.length} title={isDirty(activeDay) ? 'Najpierw zapisz dzień' : undefined} onClick={() => startWorkout.mutate(activeDay.id)}>
-                      <Play className="h-3.5 w-3.5" /> Trenuj
+                    <Button variant="secondary" disabled={startWorkout.isPending || isDirty(activeDay) || !activeDay.exercises.length} title={isDirty(activeDay) ? t('Save the day first') : undefined} onClick={() => startWorkout.mutate(activeDay.id)}>
+                      <Play className="h-3.5 w-3.5" /> {t('Train')}
                     </Button>
                   )}
-                  <Button variant="ghost" onClick={() => duplicateDay.mutate(activeDay.id)}>Duplikuj dzień</Button>
+                  <Button variant="ghost" onClick={() => duplicateDay.mutate(activeDay.id)}>{t('Duplicate day')}</Button>
                   <Button
                     variant="ghost"
                     onClick={() => {
-                      if (confirm(`Usunąć dzień „${activeDay.name}”?`)) deleteDay.mutate(activeDay.id)
+                      if (confirm(t('Delete the day “{name}”?', { name: activeDay.name }))) deleteDay.mutate(activeDay.id)
                     }}
                   >
-                    Usuń dzień
+                    {t('Delete day')}
                   </Button>
                 </div>
               </div>
 
-              <Field label="Notatki do dnia (opcjonalnie)">
-                <Textarea rows={2} value={draft.notes} onChange={(e) => updateDraft((d) => ({ ...d, notes: e.target.value }))} placeholder="np. rozgrzewka 10 min, tempo 3-1-1" />
+              <Field label={t('Day notes (optional)')}>
+                <Textarea rows={2} value={draft.notes} onChange={(e) => updateDraft((d) => ({ ...d, notes: e.target.value }))} placeholder={t('e.g. 10 min warm-up, 3-1-1 tempo')} />
               </Field>
 
               <div className="mt-4">
                 {draft.exercises.length === 0 ? (
-                  <Empty title="Ten dzień nie ma jeszcze ćwiczeń">Dodaj ćwiczenia z bazy – na sylwetce zobaczysz, które mięśnie będą pracować.</Empty>
+                  <Empty title={t('This day has no exercises yet')}>{t('Add exercises from the library – the body model shows which muscles will work.')}</Empty>
                 ) : (
                   <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onExercisesDragEnd}>
                     <SortableContext items={draft.exercises.map((e) => e.key)} strategy={verticalListSortingStrategy}>
@@ -584,17 +585,17 @@ export default function PlanEditor() {
                     </SortableContext>
                   </DndContext>
                 )}
-                <Button className="mt-4" variant="secondary" onClick={() => { setAddedCount(0); setPicker(true) }}><Plus className="h-4 w-4" /> Dodaj ćwiczenie</Button>
+                <Button className="mt-4" variant="secondary" onClick={() => { setAddedCount(0); setPicker(true) }}><Plus className="h-4 w-4" /> {t('Add exercise')}</Button>
               </div>
             </Card>
           )}
         </div>
 
-        {/* panel boczny: sylwetka + analiza */}
+        {/* side panel: figure + analysis */}
         <aside className="space-y-4 xl:sticky xl:top-20 xl:self-start">
           <Card>
             <Tabs
-              tabs={[{ value: 'day', label: 'Ten dzień' }, { value: 'plan', label: 'Cały plan' }]}
+              tabs={[{ value: 'day', label: t('This day') }, { value: 'plan', label: t('Whole plan') }]}
               value={mapScope}
               onChange={setMapScope}
             />
@@ -610,14 +611,14 @@ export default function PlanEditor() {
                 <div className="mt-2"><BodyLegend mode="heat" /></div>
                 <p className="mt-2 min-h-[1.25rem] text-center text-xs text-slate-600 dark:text-slate-300">
                   {mapSelected
-                    ? `${MUSCLE_NAMES[mapSelected]}: ${(heat[mapSelected] ?? 0).toFixed(1).replace('.0', '')} serii`
-                    : 'Kliknij mięsień, aby zobaczyć objętość. Najedź na ćwiczenie, aby zobaczyć jego mięśnie.'}
+                    ? `${muscleName(mapSelected)}: ${t('{count} set|{count} sets', { count: Number((heat[mapSelected] ?? 0).toFixed(1).replace('.0', '')) })}`
+                    : t('Click a muscle to see its volume. Hover an exercise to see its muscles.')}
                 </p>
               </>
             )}
           </Card>
           <Card>
-            <h3 className="eyebrow mb-3">Analiza planu</h3>
+            <h3 className="eyebrow mb-3">{t('Plan analysis')}</h3>
             {volumeQuery.isLoading ? (
               <Spinner />
             ) : (
@@ -637,17 +638,17 @@ export default function PlanEditor() {
                 ))}
               </ul>
             )}
-            <p className="mt-2 text-[11px] text-slate-400">Analiza zapisanej wersji planu; dni traktowane jako jeden tydzień. Mięsień główny = 1 seria, pomocniczy = 0,5.</p>
+            <p className="mt-2 text-[11px] text-slate-400">{t('Analysis of the saved version of the plan; days are treated as one week. Primary muscle = 1 set, secondary = 0.5.')}</p>
           </Card>
         </aside>
       </div>
 
       {picker && (
-        <Modal title="Dodaj ćwiczenie do dnia" wide onClose={() => setPicker(false)}>
-          <ExerciseBrowser compact onPick={addExercise} pickLabel="Dodaj" />
+        <Modal title={t('Add exercise to day')} wide onClose={() => setPicker(false)}>
+          <ExerciseBrowser compact onPick={addExercise} pickLabel={t('Add')} />
           <div className="mt-4 flex items-center justify-between border-t border-slate-200/70 pt-3 dark:border-white/[0.06]">
-            <span className="text-sm text-slate-500">{addedCount > 0 ? `Dodano ćwiczeń: ${addedCount}` : 'Możesz dodać kilka ćwiczeń pod rząd.'}</span>
-            <Button onClick={() => setPicker(false)}>Gotowe</Button>
+            <span className="text-sm text-slate-500">{addedCount > 0 ? t('Exercises added: {count}', { count: addedCount }) : t('You can add several exercises in a row.')}</span>
+            <Button onClick={() => setPicker(false)}>{t('Done')}</Button>
           </div>
         </Modal>
       )}

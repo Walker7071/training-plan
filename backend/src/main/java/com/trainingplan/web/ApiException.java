@@ -1,5 +1,6 @@
 package com.trainingplan.web;
 
+import com.trainingplan.i18n.I18n;
 import org.springframework.http.HttpStatus;
 
 public class ApiException extends RuntimeException {
@@ -15,7 +16,7 @@ public class ApiException extends RuntimeException {
     }
 
     public static ApiException notFound(String what) {
-        return new ApiException(HttpStatus.NOT_FOUND, what + " nie istnieje");
+        return new ApiException(HttpStatus.NOT_FOUND, I18n.t("%s not found", I18n.t(what)));
     }
 
     public static ApiException forbidden(String msg) {

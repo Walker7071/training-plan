@@ -1,5 +1,6 @@
 package com.trainingplan.infra;
 
+import com.trainingplan.i18n.I18n;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
@@ -22,13 +23,13 @@ import java.time.Instant;
 import java.util.Map;
 
 /**
- * Ograniczanie liczby żądań (token bucket) w pamięci instancji.
+ * Request rate limiting (token bucket) held in instance memory.
  * <ul>
- *   <li>logowanie, rejestracja i odzyskiwanie hasła – po adresie IP (ochrona przed zgadywaniem haseł i spamem e-mail),</li>
- *   <li>reszta API – po użytkowniku (lub IP, gdy niezalogowany).</li>
+ *   <li>sign-in, registration and password recovery – per IP address (protection against password guessing and e-mail spam),</li>
+ *   <li>the rest of the API – per user (or IP when not signed in).</li>
  * </ul>
- * Uwaga: limit jest liczony osobno w każdej instancji backendu. Przy wielu instancjach efektywny limit rośnie
- * proporcjonalnie – globalny limit wymaga współdzielonego magazynu (Redis) lub limitu na bramce.
+ * Note: the limit is counted separately in each backend instance. With many instances the effective limit grows
+ * proportionally – a global limit needs shared storage (Redis) or a limit at the gateway.
  */
 public class RateLimitFilter extends OncePerRequestFilter {
 
@@ -44,7 +45,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
             this.tokens = perMinute;
         }
 
-        /** @return 0 gdy żądanie dozwolone, w przeciwnym razie liczba sekund do odzyskania tokenu */
+        /** @return 0 when the request is allowed, otherwise the number of seconds until a token is available */
         synchronized long tryConsume() {
             long now = System.currentTimeMillis();
             tokens = Math.min(capacity, tokens + (now - last) * refillPerMs);
@@ -102,7 +103,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
             res.setContentType(MediaType.APPLICATION_JSON_VALUE);
             res.setCharacterEncoding("UTF-8");
             mapper.writeValue(res.getWriter(), Map.of("timestamp", Instant.now().toString(), "status", 429,
-                    "message", "Zbyt wiele żądań. Spróbuj ponownie za " + retryAfter + " s."));
+                    "message", I18n.t("Too many requests. Try again in %s s.", retryAfter)));
             return;
         }
         chain.doFilter(req, res);

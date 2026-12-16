@@ -13,8 +13,8 @@ import java.net.http.HttpResponse;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Używa java.net.http zamiast TestRestTemplate: klient Apache HttpClient 5 sam ponawia odpowiedzi 429
- * zgodnie z nagłówkiem Retry-After, co ukrywałoby limit przed asercjami.
+ * Uses java.net.http instead of TestRestTemplate: the Apache HttpClient 5 client retries 429 responses on its own
+ * according to the Retry-After header, which would hide the limit from the assertions.
  */
 @TestPropertySource(properties = {"app.rate-limit.enabled=true", "app.rate-limit.login-per-minute=4", "app.rate-limit.password-reset-per-minute=3"})
 class RateLimitIntegrationTest extends IntegrationTest {
@@ -40,12 +40,12 @@ class RateLimitIntegrationTest extends IntegrationTest {
                 limited = res;
             }
         }
-        assertThat(unauthorized).isEqualTo(4);   // pojemność wiadra = 4 żądania na minutę
+        assertThat(unauthorized).isEqualTo(4);   // bucket capacity = 4 requests per minute
         assertThat(tooMany).isEqualTo(4);
         assertThat(limited.headers().firstValue("Retry-After")).isPresent();
         JsonNode body = mapper.readTree(limited.body());
         assertThat(body.get("status").asInt()).isEqualTo(429);
-        // limit dotyczy tylko wskazanego endpointu – reszta API dalej działa
+        // the limit applies only to the given endpoint – the rest of the API keeps working
         var cfg = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/config")).build(), HttpResponse.BodyHandlers.ofString());
         assertThat(cfg.statusCode()).isEqualTo(200);
     }

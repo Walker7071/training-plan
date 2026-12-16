@@ -1,4 +1,5 @@
-/** Wyciąga ID filmu z typowych adresów YouTube (watch, youtu.be, shorts, embed). */
+import { t } from '../i18n'
+/** Extracts the video ID from typical YouTube URLs (watch, youtu.be, shorts, embed). */
 export function youtubeId(url?: string | null): string | null {
   if (!url) return null
   try {
@@ -20,22 +21,22 @@ export function youtubeId(url?: string | null): string | null {
 }
 
 export interface Tutorial {
-  /** adres do otwarcia w nowej karcie */
+  /** URL to open in a new tab */
   url: string
-  /** true = film wskazany przez admina; false = wyszukiwarka tutoriali dla nazwy ćwiczenia */
+  /** true = a video chosen by an admin; false = a tutorial search for the exercise name */
   direct: boolean
-  /** ID filmu YouTube, jeśli da się go odtworzyć w aplikacji */
+  /** YouTube video ID, if it can be played in the app */
   embedId: string | null
 }
 
 /**
- * Każde ćwiczenie ma tutorial: film wskazany przez admina (`videoUrl`) albo – gdy go brak –
- * wyszukiwanie instruktażu po nazwie. Nie zgadujemy konkretnych filmów.
+ * Every exercise has a tutorial: a video chosen by an admin (`videoUrl`) or – when there is none –
+ * a search for instructions by name. We do not guess specific videos.
  */
 export function tutorialFor(name: string, videoUrl?: string | null): Tutorial {
   if (videoUrl && /^https?:\/\//i.test(videoUrl)) {
     return { url: videoUrl, direct: true, embedId: youtubeId(videoUrl) }
   }
-  const q = encodeURIComponent(`${name} jak wykonać technika`)
+  const q = encodeURIComponent(t('{name} how to perform technique', { name }))
   return { url: `https://www.youtube.com/results?search_query=${q}`, direct: false, embedId: null }
 }

@@ -1,73 +1,76 @@
-# Produkcja i skalowanie – co jest gotowe, a co wymaga Twoich kont
+> 🇬🇧 English · 🇵🇱 [Wersja polska](PRODUCTION.pl.md)
 
-Ten dokument jest celowo szczery: rozdziela to, co jest **zaimplementowane i przetestowane w repozytorium**, od tego,
-co wymaga **zewnętrznych kont, kluczy lub decyzji prawnych**, których nie da się „zrobić w kodzie”.
+# Production and scaling – what is ready and what needs your accounts
+
+This document is deliberately honest: it separates what is **implemented and tested in the repository** from what
+needs **external accounts, keys or legal decisions** that cannot be “done in code”.
 
 ## 1. Status
 
-| Obszar | Stan | Jak zweryfikowano |
+| Area | Status | How it was verified |
 |---|---|---|
-| Reset hasła, potwierdzenie e-mail, blokada konta, zmiana hasła | ✅ kod + testy | testy integracyjne (jednorazowość tokenów, unieważnienie sesji, blokada po 5 próbach) |
-| Rate limiting | ✅ kod + testy, **per instancja** | test z realnymi odpowiedziami 429 i `Retry-After` |
-| Wysyłka e-mail | ✅ kod; lokalnie przez Mailpit | w produkcji wymaga **konta SMTP** (Postmark/SES/Resend…) |
-| RODO: eksport, usunięcie, dziennik dostępu, zgoda | ✅ kod + testy | testy integracyjne |
-| Polityka prywatności / regulamin | ⚠️ **szablon** | wymaga uzupełnienia danych administratora i **weryfikacji prawnej** |
-| Logi JSON, metryki Prometheus, dashboard Grafany | ✅ | metryki sprawdzone w teście integracyjnym i w działającym stosie |
-| Sentry | ✅ kod, domyślnie wyłączony | wymaga **konta Sentry** (`SENTRY_DSN`); frontend nie raportuje błędów do Sentry |
-| Cache (Caffeine) | ✅ | test unieważniania |
-| Eksport w osobnej puli wątków | ✅ | test eksportu PDF/DOCX/TXT przez ścieżkę asynchroniczną |
-| Zapis pojedynczych serii + kolejka offline | ✅ | testy integracyjne + testy jednostkowe kolejki |
-| Zdjęcia ćwiczeń (dysk / S3 / MinIO / R2) | ✅ dysk przetestowany; ⚠️ ścieżka S3 **nieprzetestowana na żywym bucketcie** | wymaga konta S3/R2 lub profilu `storage` (MinIO) |
-| PWA (instalacja, offline) | ✅ build + manifest + service worker | działanie offline wymaga wizyty online, by zapełnić cache |
-| Web Push | ✅ kod | wymaga **kluczy VAPID** (`npx web-push generate-vapid-keys`); wysyłka do prawdziwych urządzeń niezweryfikowana |
-| Stripe (plan PRO trenera) | ✅ logika limitów i weryfikacja podpisu webhooka przetestowane | Checkout/Portal wymagają **konta Stripe** i kluczy testowych; przepływ płatności nie był uruchomiony na żywo |
-| Docker Compose produkcyjny, Caddy, backupy | ✅ pliki; składnię sprawdza CI | **nie wdrożono** na żadnym serwerze – wymaga Twojego serwera i domeny |
-| CI/CD (release → GHCR, deploy po SSH) | ✅ pliki | wymaga repozytorium na GitHubie i sekretów (`DEPLOY_*`) |
-| Testy obciążeniowe k6 | ✅ skrypty, uruchomione lokalnie | wyniki zależą od sprzętu; nie jest to benchmark produkcyjny |
+| Password reset, e-mail verification, account lock, password change | ✅ code + tests | integration tests (one-time tokens, session revocation, lock after 5 attempts) |
+| Rate limiting | ✅ code + tests, **per instance** | test with real 429 responses and `Retry-After` |
+| E-mail delivery | ✅ code; locally via Mailpit | production needs an **SMTP account** (Postmark/SES/Resend…) |
+| E-mail / API / export localization (EN + PL) | ✅ code + tests | integration tests (`Accept-Language`, stored user locale, localized exports) |
+| GDPR: export, deletion, access log, consent | ✅ code + tests | integration tests |
+| Privacy policy / terms | ⚠️ **template** | needs controller details filled in and a **legal review** |
+| JSON logs, Prometheus metrics, Grafana dashboard | ✅ | metrics checked in an integration test and in a running stack |
+| Sentry | ✅ code, disabled by default | needs a **Sentry account** (`SENTRY_DSN`); the frontend does not report errors to Sentry |
+| Cache (Caffeine) | ✅ | eviction test |
+| Export in a separate thread pool | ✅ | PDF/DOCX/TXT export test through the async path |
+| Per-set saving + offline queue | ✅ | integration tests + unit tests of the queue |
+| Exercise photos (disk / S3 / MinIO / R2) | ✅ disk tested; ⚠️ the S3 path is **not tested against a live bucket** | needs an S3/R2 account or the `storage` profile (MinIO) |
+| PWA (install, offline) | ✅ build + manifest + service worker | offline use needs one online visit to fill the cache |
+| Web Push | ✅ code | needs **VAPID keys** (`npx web-push generate-vapid-keys`); delivery to real devices not verified |
+| Stripe (trainer PRO plan) | ✅ limit logic and webhook signature verification tested | Checkout/Portal need a **Stripe account** and test keys; the payment flow was not run live |
+| Production Docker Compose, Caddy, backups | ✅ files; CI checks the syntax | **not deployed** to any server – needs your server and domain |
+| CI/CD (release → GHCR, deploy over SSH) | ✅ files | needs the repo on GitHub and secrets (`DEPLOY_*`) |
+| k6 load tests | ✅ scripts, run locally | results depend on hardware; this is not a production benchmark |
 
-## 2. Co trzeba zrobić, żeby wejść na produkcję
+## 2. What you need to do to go live
 
-1. **Serwer + domena** – dowolny VPS (2 vCPU / 4 GB wystarczy na start) lub platforma kontenerowa. Rekord DNS A → serwer.
-2. **Sekrety** – skopiuj `deploy/.env.prod.example` do `deploy/.env.prod`, uzupełnij (`openssl rand -base64 48`).
-   Profil `prod` **odmówi startu**, jeśli `JWT_SECRET`/`ADMIN_PASSWORD` są domyślne lub `SEED_DEMO=true`.
-3. **SMTP** – konto u dostawcy poczty transakcyjnej + rekordy SPF/DKIM/DMARC dla domeny nadawcy (bez nich e-maile trafią do spamu).
-4. **Baza** – kontener `db` + kontener `backup` wystarczą na start, ale **skopiuj backupy poza serwer**. Docelowo zarządzana baza
-   (RDS/Cloud SQL/Neon/Supabase…) z automatycznymi kopiami i PITR – wystarczy zmienić `DB_URL`.
-5. **Wdrożenie** – `docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env.prod up -d`. Caddy sam uzyska certyfikat.
-6. **Przetestuj przywracanie backupu** ([deploy/backup/README.md](../deploy/backup/README.md)) zanim będzie potrzebne.
-7. **Dokumenty prawne** – uzupełnij `VITE_OPERATOR_NAME`/`VITE_CONTACT_EMAIL` (build-arg obrazu frontendu) i skonsultuj treść z prawnikiem.
-   Dane o masie ciała i tkance tłuszczowej mogą być *danymi dotyczącymi zdrowia* (art. 9 RODO) – to wymaga świadomej decyzji.
+1. **Server + domain** – any VPS (2 vCPU / 4 GB is enough to start) or a container platform. DNS A record → server.
+2. **Secrets** – copy `deploy/.env.prod.example` to `deploy/.env.prod` and fill it in (`openssl rand -base64 48`).
+   The `prod` profile **refuses to start** if `JWT_SECRET`/`ADMIN_PASSWORD` are defaults or `SEED_DEMO=true`.
+3. **SMTP** – an account with a transactional-mail provider + SPF/DKIM/DMARC records for the sender domain (without them e-mails land in spam).
+4. **Database** – the `db` + `backup` containers are enough to start, but **copy backups off the server**. Eventually use a managed database
+   (RDS/Cloud SQL/Neon/Supabase…) with automatic backups and PITR – just change `DB_URL`.
+5. **Deploy** – `docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env.prod up -d`. Caddy obtains the certificate by itself.
+6. **Test a backup restore** ([deploy/backup/README.md](../deploy/backup/README.md)) before you need it.
+7. **Legal documents** – fill in `VITE_OPERATOR_NAME`/`VITE_CONTACT_EMAIL` (frontend image build args) and have the text reviewed by a lawyer.
+   Body weight and body-fat data may be *health data* (GDPR art. 9) – that requires a conscious decision.
 
-## 3. Skalowanie – co działa przy wielu instancjach, a co nie
+## 3. Scaling – what works with many instances and what does not
 
-Backend jest bezstanowy (JWT), więc można uruchomić kilka kopii za load balancerem. **Zanim to zrobisz**, pamiętaj o stanie w pamięci:
+The backend is stateless (JWT), so you can run several copies behind a load balancer. **Before you do**, mind the in-memory state:
 
-| Element | Zachowanie przy N instancjach | Jak naprawić, gdy będzie potrzeba |
+| Element | Behavior with N instances | How to fix it when needed |
 |---|---|---|
-| Rate limiting | limit liczony **osobno w każdej instancji** (efektywny limit × N) | Redis (Bucket4j + Redis) lub limit na bramce (Caddy/Cloudflare/API gateway) |
-| Blokada konta po błędnych logowaniach | ✅ działa globalnie (stan w bazie) | – |
-| Cache Caffeine | każda instancja ma własny; po zmianie katalogu inne instancje widzą stare dane do 5 min | Redis (`@Cacheable` bez zmian) lub krótszy TTL |
-| Zdjęcia `STORAGE_TYPE=local` | ❌ plik jest tylko na jednej instancji | użyj `s3` |
-| Dziennik dostępu (deduplikacja) | deduplikacja w pamięci → przy N instancjach możliwy 1 wpis więcej na instancję | akceptowalne |
-| Eksport PDF/DOCX | osobna pula wątków na instancję; przeciążenie → 503 | przy dużym ruchu: kolejka zadań (np. Redis/RabbitMQ) + worker |
+| Rate limiting | the limit is counted **per instance** (effective limit × N) | Redis (Bucket4j + Redis) or a limit at the gateway (Caddy/Cloudflare/API gateway) |
+| Account lock after failed sign-ins | ✅ global (state in the database) | – |
+| Caffeine cache | each instance has its own; after a catalog change other instances serve stale data for up to 5 min | Redis (`@Cacheable` unchanged) or a shorter TTL |
+| Photos with `STORAGE_TYPE=local` | ❌ the file exists on one instance only | use `s3` |
+| Access log (deduplication) | in-memory deduplication → with N instances up to one extra entry per instance | acceptable |
+| PDF/DOCX export | a thread pool per instance; overload → 503 | under heavy traffic: a job queue (e.g. Redis/RabbitMQ) + worker |
 
-Kolejne wąskie gardła w przybliżonej kolejności: pula połączeń do bazy (`hikaricp_connections_pending` w Grafanie) → zapytania
-bez indeksu (`pg_stat_statements`) → baza (repliki do odczytu, tylko gdy faktycznie potrzebne).
-**Mikroserwisy i Kubernetes nie są potrzebne** na tym etapie – monolit + zarządzana baza obsłuży tysiące aktywnych użytkowników.
+Next bottlenecks, roughly in order: the database connection pool (`hikaricp_connections_pending` in Grafana) → queries
+without an index (`pg_stat_statements`) → the database itself (read replicas, only when actually needed).
+**Microservices and Kubernetes are not needed** at this stage – a monolith + a managed database will serve thousands of active users.
 
-## 4. Obserwowalność w praktyce
+## 4. Observability in practice
 
-- **Logi**: `SPRING_PROFILES_ACTIVE=prod,json` → jedna linia JSON na zdarzenie z polem `requestId` (to samo, co nagłówek `X-Request-Id`
-  w odpowiedzi – użytkownik może podać je w zgłoszeniu błędu). Zbieraj Lokiem/ELK/CloudWatch.
-- **Metryki**: `/actuator/prometheus` (niedostępne z internetu: Caddy zwraca 404; w sieci wewnętrznej opcjonalnie chronione `METRICS_TOKEN`).
-  Profil `monitoring` uruchamia Prometheusa i Grafanę z gotowym dashboardem.
-- **Alerty**: przykłady reguł w `deploy/monitoring/prometheus.yml` (wymagają Alertmanagera lub alertów Grafany).
-- **Sentry**: ustaw `SENTRY_DSN`; PII nie jest wysyłane (`send-default-pii: false`).
+- **Logs**: `SPRING_PROFILES_ACTIVE=prod,json` → one JSON line per event with a `requestId` field (the same as the `X-Request-Id`
+  response header – a user can quote it in a bug report). Collect with Loki/ELK/CloudWatch.
+- **Metrics**: `/actuator/prometheus` (not reachable from the internet: Caddy returns 404; on the internal network optionally protected by `METRICS_TOKEN`).
+  The `monitoring` profile starts Prometheus and Grafana with a ready-made dashboard.
+- **Alerts**: example rules in `deploy/monitoring/prometheus.yml` (need Alertmanager or Grafana alerting).
+- **Sentry**: set `SENTRY_DSN`; PII is not sent (`send-default-pii: false`).
 
-## 5. Bezpieczeństwo – świadome kompromisy
+## 5. Security – conscious trade-offs
 
-- Tokeny JWT trzymane są w `localStorage` (typowe dla SPA; wymaga braku luk XSS – brak `dangerouslySetInnerHTML`, CSP warto dodać na bramce).
-  Alternatywą są ciasteczka `HttpOnly` + ochrona CSRF.
-- Access token żyje 15 min, refresh token 7 dni, jest rotowany i przechowywany jako skrót.
-- Konta demo i domyślne hasła są **wyłącznie deweloperskie**.
-- Publiczny adres zdjęć z S3 oznacza, że każdy, kto zna URL, może je pobrać (zdjęcia ćwiczeń nie są danymi osobowymi).
+- JWT tokens are kept in `localStorage` (typical for SPAs; relies on having no XSS holes – there is no `dangerouslySetInnerHTML`, and a CSP is worth adding at the gateway).
+  The alternative is `HttpOnly` cookies + CSRF protection.
+- The access token lives 15 min, the refresh token 7 days, is rotated and stored as a hash.
+- Demo accounts and default passwords are **development only**.
+- A public S3 URL for photos means anyone who knows the URL can download them (exercise photos are not personal data).

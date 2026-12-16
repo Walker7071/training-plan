@@ -1,7 +1,7 @@
 name: Release
 
-# Buduje i publikuje obrazy Dockera do GitHub Container Registry po utworzeniu tagu v*.
-# Używa wbudowanego GITHUB_TOKEN – żadne dodatkowe sekrety nie są potrzebne.
+# Builds and publishes Docker images to the GitHub Container Registry when a v* tag is created.
+# Uses the built-in GITHUB_TOKEN – no extra secrets are needed.
 on:
   push:
     tags: ['v*']
@@ -25,7 +25,7 @@ jobs:
         id: v
         run: |
           echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
-          # nazwy obrazów w GHCR muszą być pisane małymi literami
+          # image names in GHCR must be lowercase
           echo "prefix=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
       - name: Backend image
         uses: docker/build-push-action@v6

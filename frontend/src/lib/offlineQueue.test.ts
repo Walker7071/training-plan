@@ -13,13 +13,13 @@ const item = (setNumber: number, reps: number): QueuedSet => ({
 const networkError = () => new AxiosError('Network Error', 'ERR_NETWORK')
 const httpError = (status: number) => new AxiosError('x', 'ERR_BAD_REQUEST', undefined, undefined, { status } as never)
 
-describe('kolejka offline serii treningowych', () => {
+describe('offline queue of workout sets', () => {
   beforeEach(() => {
     localStorage.clear()
     put.mockReset()
   })
 
-  it('nowszy zapis tej samej serii zastępuje starszy', () => {
+  it('a newer write of the same set replaces the older one', () => {
     enqueueSet(item(1, 5))
     enqueueSet(item(2, 6))
     enqueueSet(item(1, 8))
@@ -27,7 +27,7 @@ describe('kolejka offline serii treningowych', () => {
     expect(JSON.parse(localStorage.getItem('tp.offline-queue')!).find((q: QueuedSet) => q.body.setNumber === 1).body.reps).toBe(8)
   })
 
-  it('wysyła zaległe serie i opróżnia kolejkę', async () => {
+  it('flushes pending sets and empties the queue', async () => {
     put.mockResolvedValue({})
     enqueueSet(item(1, 5))
     enqueueSet(item(2, 6))
@@ -37,7 +37,7 @@ describe('kolejka offline serii treningowych', () => {
     expect(pendingCount()).toBe(0)
   })
 
-  it('przy braku sieci zatrzymuje wysyłkę i zachowuje kolejkę', async () => {
+  it('stops flushing and keeps the queue when offline', async () => {
     put.mockRejectedValue(networkError())
     enqueueSet(item(1, 5))
     enqueueSet(item(2, 6))
@@ -46,7 +46,7 @@ describe('kolejka offline serii treningowych', () => {
     expect(pendingCount()).toBe(2)
   })
 
-  it('porzuca serie odrzucone przez serwer, nie blokując pozostałych', async () => {
+  it('drops sets rejected by the server without blocking the rest', async () => {
     put.mockRejectedValueOnce(httpError(404)).mockResolvedValueOnce({})
     enqueueSet(item(1, 5))
     enqueueSet(item(2, 6))
@@ -55,10 +55,10 @@ describe('kolejka offline serii treningowych', () => {
     expect(pendingCount()).toBe(0)
   })
 
-  it('nie kasuje nowszej wersji serii zapisanej w trakcie wysyłki', async () => {
+  it('does not delete a newer version of a set saved during the upload', async () => {
     enqueueSet(item(1, 5))
     put.mockImplementationOnce(async () => {
-      enqueueSet(item(1, 9)) // użytkownik zmienił wartość, gdy trwało żądanie
+      enqueueSet(item(1, 9)) // the user changed the value while the request was in flight
       return {}
     })
     await flushQueue()

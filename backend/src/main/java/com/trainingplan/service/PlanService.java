@@ -1,5 +1,6 @@
 package com.trainingplan.service;
 
+import com.trainingplan.i18n.I18n;
 import com.trainingplan.domain.*;
 import com.trainingplan.dto.PlanDtos.*;
 import com.trainingplan.repo.ExerciseRepository;
@@ -30,7 +31,7 @@ public class PlanService {
     private final PlanMapper mapper;
     private final TemplateService templates;
 
-    // ---------- odczyt ----------
+    // ---------- reading ----------
 
     @Transactional(readOnly = true)
     public List<PlanSummaryDto> listFor(Long ownerId) {
@@ -81,14 +82,14 @@ public class PlanService {
 
     public PlanDto duplicate(Long id, AuthUser me) {
         TrainingPlan src = loadAccessible(id, me);
-        return mapper.toDto(plans.save(copy(src, users.getReferenceById(me.id()), src.getName() + " (kopia)")), true);
+        return mapper.toDto(plans.save(copy(src, users.getReferenceById(me.id()), src.getName() + I18n.t(" (copy)"))), true);
     }
 
-    // ---------- dni ----------
+    // ---------- days ----------
 
     public PlanDto addDay(Long planId, DayRequest req, AuthUser me) {
         TrainingPlan p = loadAccessible(planId, me);
-        if (p.getDays().size() >= MAX_DAYS) throw ApiException.badRequest("Plan może mieć maksymalnie " + MAX_DAYS + " dni");
+        if (p.getDays().size() >= MAX_DAYS) throw ApiException.badRequest(I18n.t("A plan can have at most %s days", MAX_DAYS));
         TrainingDay d = new TrainingDay();
         d.setName(req.name().trim());
         d.setNotes(blankToNull(req.notes()));
@@ -124,7 +125,7 @@ public class PlanService {
         TrainingPlan p = loadAccessible(planId, me);
         Map<Long, TrainingDay> byId = p.getDays().stream().collect(Collectors.toMap(TrainingDay::getId, Function.identity()));
         if (req.dayIds().size() != byId.size() || !byId.keySet().containsAll(req.dayIds())) {
-            throw ApiException.badRequest("Lista dni musi zawierać wszystkie dni planu");
+            throw ApiException.badRequest(I18n.t("The day list must contain all days of the plan"));
         }
         for (int i = 0; i < req.dayIds().size(); i++) byId.get(req.dayIds().get(i)).setPosition(i);
         p.touch();
@@ -133,9 +134,9 @@ public class PlanService {
 
     public PlanDto duplicateDay(Long planId, Long dayId, AuthUser me) {
         TrainingPlan p = loadAccessible(planId, me);
-        if (p.getDays().size() >= MAX_DAYS) throw ApiException.badRequest("Plan może mieć maksymalnie " + MAX_DAYS + " dni");
+        if (p.getDays().size() >= MAX_DAYS) throw ApiException.badRequest(I18n.t("A plan can have at most %s days", MAX_DAYS));
         TrainingDay copy = copyDay(findDay(p, dayId));
-        copy.setName(copy.getName() + " (kopia)");
+        copy.setName(copy.getName() + I18n.t(" (copy)"));
         copy.setPosition(p.getDays().size());
         p.addDay(copy);
         p.touch();
@@ -143,7 +144,7 @@ public class PlanService {
         return mapper.toDto(p, true);
     }
 
-    // ---------- udostępnianie ----------
+    // ---------- sharing ----------
 
     public PlanDto share(Long id, AuthUser me) {
         TrainingPlan p = loadAccessible(id, me);
@@ -168,7 +169,7 @@ public class PlanService {
 
     public PlanDto clonePublic(String token, AuthUser me) {
         TrainingPlan src = plans.findByShareToken(token).orElseThrow(() -> ApiException.notFound("Plan"));
-        return mapper.toDto(plans.save(copy(src, users.getReferenceById(me.id()), src.getName() + " (kopia)")), true);
+        return mapper.toDto(plans.save(copy(src, users.getReferenceById(me.id()), src.getName() + I18n.t(" (copy)"))), true);
     }
 
     // ---------- helpers ----------
@@ -184,7 +185,7 @@ public class PlanService {
 
     private TrainingDay findDay(TrainingPlan p, Long dayId) {
         return p.getDays().stream().filter(d -> d.getId().equals(dayId)).findFirst()
-                .orElseThrow(() -> ApiException.notFound("Dzień"));
+                .orElseThrow(() -> ApiException.notFound("Day"));
     }
 
     private void renumber(List<TrainingDay> days) {
@@ -196,12 +197,12 @@ public class PlanService {
         Map<Long, Exercise> found = exercises.findAllById(ids).stream().collect(Collectors.toMap(Exercise::getId, Function.identity()));
         for (Long id : ids) {
             Exercise e = found.get(id);
-            if (e == null || !ExerciseService.visibleTo(e, me)) throw ApiException.badRequest("Nieznane ćwiczenie: " + id);
+            if (e == null || !ExerciseService.visibleTo(e, me)) throw ApiException.badRequest(I18n.t("Unknown exercise: %s", id));
         }
         day.getExercises().clear();
         int pos = 0;
         for (DayExerciseRequest r : reqs) {
-            if (r.repsMin() > r.repsMax()) throw ApiException.badRequest("Minimalna liczba powtórzeń nie może przekraczać maksymalnej");
+            if (r.repsMin() > r.repsMax()) throw ApiException.badRequest(I18n.t("The minimum number of reps cannot exceed the maximum"));
             DayExercise de = new DayExercise();
             de.setExercise(found.get(r.exerciseId()));
             de.setPosition(pos++);

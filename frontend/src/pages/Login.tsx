@@ -4,10 +4,11 @@ import { errorMessage } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import AuthShell from '../components/AuthShell'
 import { Button, ErrorBox, Field, Input } from '../components/ui'
+import { t } from '../i18n'
 
 export const DEMO_ACCOUNTS = [
-  { label: 'Użytkownik', email: 'user@trainingplan.local', password: 'User1234!' },
-  { label: 'Trener', email: 'trener@trainingplan.local', password: 'Trener123!' },
+  { label: 'User', email: 'user@trainingplan.local', password: 'User1234!' },
+  { label: 'Trainer', email: 'trainer@trainingplan.local', password: 'Trainer123!' },
   { label: 'Admin', email: 'admin@trainingplan.local', password: 'Admin123!' },
 ]
 
@@ -38,11 +39,11 @@ export default function Login() {
 
   return (
     <AuthShell
-      title="Witaj ponownie"
-      subtitle="Zaloguj się, aby wrócić do swoich planów."
+      title={t('Welcome back')}
+      subtitle={t('Sign in to get back to your plans.')}
       footer={
         <>
-          Nie masz konta? <Link to="/register" className="font-medium text-blue-700 hover:underline dark:text-blue-300">Zarejestruj się</Link>
+          {t("Don't have an account?")} <Link to="/register" className="font-medium text-blue-700 hover:underline dark:text-blue-300">{t('Sign up')}</Link>
         </>
       }
     >
@@ -50,17 +51,17 @@ export default function Login() {
         <Field label="E-mail">
           <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" autoFocus />
         </Field>
-        <Field label="Hasło">
+        <Field label={t('Password')}>
           <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
         </Field>
         <div className="-mt-1 text-right">
-          <Link to="/forgot-password" className="text-xs font-medium text-blue-700 hover:underline dark:text-blue-300">Nie pamiętam hasła</Link>
+          <Link to="/forgot-password" className="text-xs font-medium text-blue-700 hover:underline dark:text-blue-300">{t('Forgot password')}</Link>
         </div>
         {error && <ErrorBox message={error} />}
-        <Button type="submit" className="w-full !py-3" disabled={busy}>{busy ? "Logowanie…" : "Zaloguj się"}</Button>
+        <Button type="submit" className="w-full !py-3" disabled={busy}>{busy ? t('Signing in…') : t('Sign in')}</Button>
       </form>
       {SHOW_DEMO && <div className="mt-8 rounded-2xl border border-dashed border-slate-300 p-4 dark:border-white/10">
-        <p className="eyebrow mb-3">Konta demo (środowisko deweloperskie)</p>
+        <p className="eyebrow mb-3">{t('Demo accounts (development environment)')}</p>
         <div className="flex flex-wrap gap-2">
           {DEMO_ACCOUNTS.map((a) => (
             <button
@@ -72,7 +73,7 @@ export default function Login() {
               }}
               className="rounded-full border border-slate-300 px-3.5 py-1.5 text-xs font-medium transition-colors hover:border-blue-400 hover:bg-blue-500/10 dark:border-white/10"
             >
-              {a.label}
+              {t(a.label)}
             </button>
           ))}
         </div>

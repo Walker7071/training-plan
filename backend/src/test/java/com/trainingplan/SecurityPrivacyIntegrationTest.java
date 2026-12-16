@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** E-mail, reset hasła, blokada konta, RODO (eksport, usunięcie, dziennik dostępu) i nagłówki bezpieczeństwa. */
+/** E-mail, password reset, account lock, GDPR (export, deletion, access log) and security headers. */
 class SecurityPrivacyIntegrationTest extends IntegrationTest {
     @Autowired
     MailService mail;
@@ -24,7 +24,7 @@ class SecurityPrivacyIntegrationTest extends IntegrationTest {
 
     private String tokenFromMail(String email, String subjectPart) {
         MailService.Mail m = mail.lastTo(email);
-        assertThat(m).as("wysłano e-mail do " + email).isNotNull();
+        assertThat(m).as("e-mail sent to " + email).isNotNull();
         assertThat(m.subject()).contains(subjectPart);
         Matcher matcher = TOKEN.matcher(m.html());
         assertThat(matcher.find()).isTrue();
@@ -44,10 +44,10 @@ class SecurityPrivacyIntegrationTest extends IntegrationTest {
         assertThat(reg.getBody().get("user").get("emailVerified").asBoolean()).isFalse();
         String access = reg.getBody().get("accessToken").asText();
 
-        String token = tokenFromMail(email, "Potwierdź");
+        String token = tokenFromMail(email, "Confirm");
         assertThat(call(HttpMethod.POST, "/api/auth/verify-email", null, Map.of("token", token)).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
         assertThat(call(HttpMethod.GET, "/api/auth/me", access, null).getBody().get("emailVerified").asBoolean()).isTrue();
-        // token jest jednorazowy
+        // the token is single-use
         assertThat(call(HttpMethod.POST, "/api/auth/verify-email", null, Map.of("token", token)).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(call(HttpMethod.POST, "/api/auth/verify-email", null, Map.of("token", "zmyslony")).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     }
@@ -58,14 +58,14 @@ class SecurityPrivacyIntegrationTest extends IntegrationTest {
         var reg = call(HttpMethod.POST, "/api/auth/login", null, Map.of("email", s.email(), "password", "Passw0rd!"));
         String oldRefresh = reg.getBody().get("refreshToken").asText();
 
-        // nieistniejące konto – ta sama odpowiedź (brak enumeracji użytkowników)
-        assertThat(call(HttpMethod.POST, "/api/auth/forgot-password", null, Map.of("email", "nikt@nigdzie.pl")).getStatusCode())
+        // non-existent account – the same response (no user enumeration)
+        assertThat(call(HttpMethod.POST, "/api/auth/forgot-password", null, Map.of("email", "nobody@nowhere.test")).getStatusCode())
                 .isEqualTo(HttpStatus.NO_CONTENT);
-        assertThat(mail.lastTo("nikt@nigdzie.pl")).isNull();
+        assertThat(mail.lastTo("nobody@nowhere.test")).isNull();
 
         assertThat(call(HttpMethod.POST, "/api/auth/forgot-password", null, Map.of("email", s.email())).getStatusCode())
                 .isEqualTo(HttpStatus.NO_CONTENT);
-        String token = tokenFromMail(s.email(), "Reset hasła");
+        String token = tokenFromMail(s.email(), "Password reset");
 
         assertThat(call(HttpMethod.POST, "/api/auth/reset-password", null, Map.of("token", token, "password", "krotkie")).getStatusCode())
                 .isEqualTo(HttpStatus.BAD_REQUEST);
@@ -76,7 +76,7 @@ class SecurityPrivacyIntegrationTest extends IntegrationTest {
                 .isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(call(HttpMethod.POST, "/api/auth/login", null, Map.of("email", s.email(), "password", "NoweHaslo123")).getStatusCode())
                 .isEqualTo(HttpStatus.OK);
-        // stara sesja została wylogowana, a link nie działa drugi raz
+        // the old session was signed out and the link does not work a second time
         assertThat(call(HttpMethod.POST, "/api/auth/refresh", null, Map.of("refreshToken", oldRefresh)).getStatusCode())
                 .isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(call(HttpMethod.POST, "/api/auth/reset-password", null, Map.of("token", token, "password", "InneHaslo1234")).getStatusCode())
@@ -99,13 +99,13 @@ class SecurityPrivacyIntegrationTest extends IntegrationTest {
     void accountLocksAfterRepeatedFailures() {
         Session s = register(false);
         for (int i = 0; i < 5; i++) {
-            assertThat(call(HttpMethod.POST, "/api/auth/login", null, Map.of("email", s.email(), "password", "zle" + i)).getStatusCode())
+            assertThat(call(HttpMethod.POST, "/api/auth/login", null, Map.of("email", s.email(), "password", "wrong" + i)).getStatusCode())
                     .isEqualTo(HttpStatus.UNAUTHORIZED);
         }
-        // nawet poprawne hasło jest odrzucone, dopóki trwa blokada
+        // even the correct password is rejected while the lock lasts
         var locked = call(HttpMethod.POST, "/api/auth/login", null, Map.of("email", s.email(), "password", "Passw0rd!"));
         assertThat(locked.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
-        assertThat(locked.getBody().get("message").asText()).contains("zablokowane");
+        assertThat(locked.getBody().get("message").asText()).contains("locked");
     }
 
     @Test
@@ -129,7 +129,7 @@ class SecurityPrivacyIntegrationTest extends IntegrationTest {
                 .isEqualTo(HttpStatus.NO_CONTENT);
         assertThat(call(HttpMethod.POST, "/api/auth/login", null, Map.of("email", s.email(), "password", "Passw0rd!")).getStatusCode())
                 .isEqualTo(HttpStatus.UNAUTHORIZED);
-        // token wciąż jest poprawnym JWT, ale konto nie istnieje
+        // the token is still a valid JWT, but the account does not exist
         assertThat(call(HttpMethod.GET, "/api/auth/me", s.token(), null).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 
@@ -138,12 +138,12 @@ class SecurityPrivacyIntegrationTest extends IntegrationTest {
         Session trainer = register(true), client = register(false);
         long relId = call(HttpMethod.POST, "/api/trainer/clients/invite", trainer.token(), Map.of("email", client.email()))
                 .getBody().get("id").asLong();
-        // zaproszenie wysłało e-mail do podopiecznego
-        assertThat(mail.lastTo(client.email()).subject()).contains("Zaproszenie");
+        // the invitation sent an e-mail to the client
+        assertThat(mail.lastTo(client.email()).subject()).contains("invitation");
         call(HttpMethod.POST, "/api/relations/" + relId + "/respond", client.token(), Map.of("accept", true));
 
         assertThat(call(HttpMethod.GET, "/api/stats/overview?userId=" + client.id(), trainer.token(), null).getStatusCode()).isEqualTo(HttpStatus.OK);
-        // własny dostęp nie jest rejestrowany, dostęp trenera – tak
+        // own access is not logged, the trainer's access is
         call(HttpMethod.GET, "/api/stats/overview", client.token(), null);
 
         var log = call(HttpMethod.GET, "/api/account/access-log", client.token(), null);
@@ -180,27 +180,27 @@ class SecurityPrivacyIntegrationTest extends IntegrationTest {
         assertThat(res.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(res.getBody().get("enabled").asBoolean()).isFalse();
         assertThat(res.getBody().has("clientLimit")).isFalse();
-        // zwykły użytkownik nie ma dostępu do rozliczeń trenera
+        // a regular user has no access to trainer billing
         assertThat(call(HttpMethod.GET, "/api/billing", register(false).token(), null).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
-        // webhook bez płatności i bez podpisu jest odrzucany
+        // a webhook without payments and without a signature is rejected
         assertThat(call(HttpMethod.POST, "/api/billing/webhook", null, Map.of("type", "x")).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     }
 
     @Test
     void exerciseImageUploadValidatesContentAndIsServed() {
         Session admin = admin();
-        var created = call(HttpMethod.POST, "/api/exercises", admin.token(), Map.of("name", "Ćwiczenie ze zdjęciem " + UUID.randomUUID(),
+        var created = call(HttpMethod.POST, "/api/exercises", admin.token(), Map.of("name", "Exercise with a photo " + UUID.randomUUID(),
                 "equipment", "BARBELL", "difficulty", "BEGINNER", "category", "STRENGTH",
                 "muscles", java.util.List.of(Map.of("muscleCode", "biceps", "role", "PRIMARY"))));
         assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         long id = created.getBody().get("id").asLong();
 
-        // „PNG” bez prawidłowej sygnatury jest odrzucane
-        assertThat(upload(id, admin.token(), "to nie jest obraz".getBytes(), "image/png").getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        // a "PNG" without a valid signature is rejected
+        assertThat(upload(id, admin.token(), "this is not an image".getBytes(), "image/png").getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(upload(id, admin.token(), new byte[]{(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0}, "text/plain").getStatusCode())
                 .isEqualTo(HttpStatus.BAD_REQUEST);
 
-        // plik większy niż limit (3 MB) – czytelny błąd 413, nie 500
+        // a file over the limit (3 MB) – a clear 413 error, not 500
         assertThat(upload(id, admin.token(), new byte[4 * 1024 * 1024], "image/png").getStatusCode()).isEqualTo(HttpStatus.PAYLOAD_TOO_LARGE);
 
         byte[] png = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, 'I', 'H', 'D', 'R'};
@@ -211,10 +211,10 @@ class SecurityPrivacyIntegrationTest extends IntegrationTest {
         var file = download(url, null);
         assertThat(file.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(file.getBody()).isEqualTo(png);
-        // nie da się odczytać plików spoza katalogu zdjęć
+        // files outside the photo directory cannot be read
         assertThat(download("/api/public/files/..%2f..%2fapplication.yml", null).getStatusCode().is2xxSuccessful()).isFalse();
 
-        // zwykły użytkownik nie może zmienić zdjęcia zatwierdzonego ćwiczenia
+        // a regular user cannot change the photo of an approved exercise
         assertThat(upload(id, register(false).token(), png, "image/png").getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(call(HttpMethod.DELETE, "/api/exercises/" + id + "/image", admin.token(), null).getBody().has("imageUrl")).isFalse();
     }

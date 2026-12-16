@@ -47,6 +47,10 @@ public class User {
     @Column(name = "privacy_version")
     private String privacyVersion;
 
+    /** UI / e-mail language ("en" or "pl"). */
+    @Column(nullable = false, length = 5)
+    private String locale = "en";
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 }

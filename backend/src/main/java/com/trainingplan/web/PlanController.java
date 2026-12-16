@@ -61,7 +61,7 @@ public class PlanController {
         return plans.duplicate(id, me);
     }
 
-    // dni
+    // days
     @PostMapping("/plans/{id}/days")
     @ResponseStatus(HttpStatus.CREATED)
     public PlanDto addDay(@PathVariable Long id, @Valid @RequestBody DayRequest req, @AuthenticationPrincipal AuthUser me) {
@@ -90,7 +90,7 @@ public class PlanController {
         return plans.duplicateDay(id, dayId, me);
     }
 
-    // analiza, eksport, udostępnianie
+    // analysis, export, sharing
     @GetMapping("/plans/{id}/muscle-volume")
     public MuscleVolumeDto muscleVolume(@PathVariable Long id, @AuthenticationPrincipal AuthUser me) {
         return volume.forPlan(id, me);
@@ -112,7 +112,7 @@ public class PlanController {
         return plans.unshare(id, me);
     }
 
-    // szablony
+    // templates
     @GetMapping("/templates")
     public List<TemplateDto> templates() {
         return templates.list();
@@ -124,7 +124,7 @@ public class PlanController {
         return plans.fromTemplate(key, me);
     }
 
-    // publiczne (bez logowania)
+    // public (no sign-in)
     @GetMapping("/public/plans/{token}")
     public PlanDto publicPlan(@PathVariable String token) {
         return plans.getPublic(token);

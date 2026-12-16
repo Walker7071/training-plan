@@ -1,4 +1,5 @@
 import { api } from '../api/client'
+import { t } from '../i18n'
 
 export const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
 
@@ -14,10 +15,10 @@ export async function currentPushSubscription(): Promise<PushSubscription | null
   return reg.pushManager.getSubscription()
 }
 
-/** Prosi o zgodę i rejestruje to urządzenie na serwerze. */
+/** Asks for permission and registers this device on the server. */
 export async function enablePush(vapidPublicKey: string): Promise<void> {
   const permission = await Notification.requestPermission()
-  if (permission !== 'granted') throw new Error('Nie udzielono zgody na powiadomienia w przeglądarce')
+  if (permission !== 'granted') throw new Error(t('Notification permission was not granted in the browser'))
   const reg = await navigator.serviceWorker.ready
   const sub =
     (await reg.pushManager.getSubscription()) ??

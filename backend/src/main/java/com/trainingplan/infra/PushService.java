@@ -18,7 +18,7 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Powiadomienia Web Push (VAPID). Bez kluczy w konfiguracji usługa jest wyłączona i nic nie robi. */
+/** Web Push notifications (VAPID). Without keys in the configuration the service is disabled and does nothing. */
 @Service
 @Slf4j
 public class PushService {
@@ -46,7 +46,7 @@ public class PushService {
                 if (Security.getProvider(BouncyCastleProvider.PROVIDER_NAME) == null) Security.addProvider(new BouncyCastleProvider());
                 c = new nl.martijndwars.webpush.PushService(props.push().publicKey(), props.push().privateKey(), props.push().subject());
             } catch (Exception e) {
-                log.error("Nieprawidłowa konfiguracja kluczy VAPID – Web Push wyłączony: {}", e.getMessage());
+                log.error("Invalid VAPID key configuration – Web Push disabled: {}", e.getMessage());
             }
         }
         this.client = c;
@@ -71,7 +71,7 @@ public class PushService {
         subs.findByEndpoint(endpoint).filter(s -> s.getUser().getId().equals(userId)).ifPresent(subs::delete);
     }
 
-    /** Wysyła powiadomienie na wszystkie urządzenia użytkownika (asynchronicznie, błędy nie wpływają na wywołującego). */
+    /** Sends a notification to all of a user's devices (asynchronously, errors do not affect the caller). */
     public void notifyUser(Long userId, String title, String body, String url) {
         if (client == null) return;
         List<PushSubscription> targets = subs.findByUserId(userId);
@@ -89,12 +89,12 @@ public class PushService {
                     var response = client.send(new Notification(endpoint, p256dh, auth, payload));
                     int code = response.getStatusLine().getStatusCode();
                     if (code == 404 || code == 410) {
-                        subs.deleteByEndpoint(endpoint); // subskrypcja wygasła
+                        subs.deleteByEndpoint(endpoint); // subscription expired
                     }
                     metrics.counter("tp_push_total", "result", code < 300 ? "sent" : "rejected").increment();
                 } catch (Exception e) {
                     metrics.counter("tp_push_total", "result", "failed").increment();
-                    log.debug("Push nie powiódł się: {}", e.getMessage());
+                    log.debug("Push failed: {}", e.getMessage());
                 }
             });
         }

@@ -1,15 +1,15 @@
 name: Deploy
 
-# SZABLON wdrożenia po SSH na pojedynczy serwer z docker compose. Uruchamiany ręcznie (workflow_dispatch).
-# Wymaga skonfigurowania w repozytorium (Settings → Secrets and variables → Actions):
+# TEMPLATE for deploying over SSH to a single server with docker compose. Run manually (workflow_dispatch).
+# Requires configuration in the repository (Settings → Secrets and variables → Actions):
 #   secrets:  DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY
-#   (plik deploy/.env.prod leży na serwerze – NIGDY w repozytorium)
-# Środowisko "production" w GitHub pozwala dodać wymaganych recenzentów (ręczna akceptacja przed wdrożeniem).
+#   (the deploy/.env.prod file lives on the server – NEVER in the repository)
+# The GitHub "production" environment lets you add required reviewers (manual approval before deploying).
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Tag obrazów do wdrożenia (np. v1.2.0)
+        description: Image tag to deploy (e.g. v1.2.0)
         required: true
 
 permissions:
@@ -23,7 +23,7 @@ jobs:
     environment: production
     steps:
       - uses: actions/checkout@v4
-      - name: Wgraj konfigurację compose
+      - name: Upload the compose configuration
         uses: appleboy/scp-action@v0.1.7
         with:
           host: ${{ secrets.DEPLOY_HOST }}
@@ -31,7 +31,7 @@ jobs:
           key: ${{ secrets.DEPLOY_SSH_KEY }}
           source: "deploy/docker-compose.prod.yml,deploy/Caddyfile,deploy/backup,deploy/monitoring"
           target: /opt/training-plan
-      - name: Wdróż
+      - name: Deploy
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.DEPLOY_HOST }}
@@ -43,9 +43,9 @@ jobs:
             export IMAGE_TAG='${{ github.event.inputs.tag }}'
             docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env.prod pull backend frontend
             docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env.prod up -d
-            # czekamy na zdrowy backend; w razie porażki workflow kończy się błędem (rollback: wdróż poprzedni tag)
+            # wait for a healthy backend; on failure the workflow errors out (rollback: deploy the previous tag)
             for i in $(seq 1 40); do
               docker compose -f deploy/docker-compose.prod.yml exec -T backend curl -fs http://localhost:8080/actuator/health/readiness >/dev/null && echo "healthy" && exit 0
               sleep 3
             done
-            echo "Backend nie wystartował" >&2; exit 1
+            echo "Backend did not start" >&2; exit 1

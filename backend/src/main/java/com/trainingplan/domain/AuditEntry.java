@@ -7,7 +7,7 @@ import lombok.Setter;
 
 import java.time.Instant;
 
-/** Wpis dziennika dostępu: {@code actor} wykonał {@code action} na danych użytkownika {@code subject}. */
+/** Access-log entry: {@code actor} performed {@code action} on the data of user {@code subject}. */
 @Entity
 @Table(name = "audit_log")
 @Getter

@@ -17,8 +17,8 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import java.time.Duration;
 
 /**
- * Dziennik dostępu (RODO): zapisuje, kto i kiedy przeglądał dane innego użytkownika.
- * Wpis powstaje w osobnej transakcji, więc działa też w żądaniach tylko do odczytu, a jego błąd nigdy nie psuje żądania.
+ * Access log (GDPR): records who viewed another user's data and when.
+ * An entry is written in a separate transaction, so it also works in read-only requests, and its failure never breaks the request.
  */
 @Service
 @Slf4j
@@ -26,7 +26,7 @@ public class AuditService {
     private final AuditRepository repo;
     private final UserRepository users;
     private final TransactionTemplate tx;
-    /** Ten sam dostęp w krótkim czasie zapisujemy raz – żeby jedno otwarcie widoku nie dawało dziesięciu wpisów. */
+    /** The same access within a short time is recorded once – so that one view opening does not produce ten entries. */
     private final Cache<String, Boolean> recent = Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(5)).maximumSize(50_000).build();
 
     public AuditService(AuditRepository repo, UserRepository users, PlatformTransactionManager tm) {
@@ -36,7 +36,7 @@ public class AuditService {
         this.tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
-    /** Dostęp do cudzych danych (np. trener otwiera dane podopiecznego). */
+    /** Access to someone else's data (e.g. a trainer opens a client's data). */
     public void recordAccess(Long actorId, Long subjectId, String detail) {
         if (actorId == null || actorId.equals(subjectId)) return;
         String key = actorId + ":" + subjectId + ":" + detail;
@@ -55,11 +55,11 @@ public class AuditService {
                 repo.save(e);
             });
         } catch (Exception ex) {
-            log.warn("Nie udało się zapisać wpisu audytu ({}): {}", action, ex.getMessage());
+            log.warn("Could not write audit entry ({}): {}", action, ex.getMessage());
         }
     }
 
-    /** Metoda + ścieżka bieżącego żądania HTTP (bez parametrów zapytania – mogą zawierać dane). */
+    /** Method + path of the current HTTP request (without query parameters – they may contain data). */
     public static String currentRequest() {
         if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes a) {
             HttpServletRequest r = a.getRequest();

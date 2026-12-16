@@ -1,5 +1,6 @@
 package com.trainingplan.service;
 
+import com.trainingplan.i18n.I18n;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.stripe.Stripe;
@@ -33,9 +34,9 @@ import java.util.EnumSet;
 import java.util.HexFormat;
 
 /**
- * Plan PRO dla trenerów (Stripe Checkout + Customer Portal). Cała funkcja jest wyłączona, dopóki nie ustawiono
- * STRIPE_SECRET_KEY – wtedy trenerzy nie mają limitu podopiecznych. Stan subskrypcji pochodzi wyłącznie z webhooków
- * podpisanych przez Stripe, nigdy z przekierowania przeglądarki.
+ * PRO plan for trainers (Stripe Checkout + Customer Portal). The whole feature is disabled until
+ * STRIPE_SECRET_KEY is set – then trainers have no client limit. The subscription state comes solely from webhooks
+ * signed by Stripe, never from a browser redirect.
  */
 @Service
 @RequiredArgsConstructor
@@ -61,14 +62,14 @@ public class BillingService {
                 acc == null ? null : acc.getCurrentPeriodEnd());
     }
 
-    /** Rzuca 402, gdy trener na planie FREE przekroczyłby limit podopiecznych. */
+    /** Throws 402 when a trainer on the FREE plan would exceed the client limit. */
     @Transactional(readOnly = true)
     public void requireCapacity(AuthUser trainer, long usedSlots) {
         if (!props.billing().enabled() || trainer.role() == Role.ADMIN) return;
         if (isPro(trainer, accounts.findById(trainer.id()).orElse(null))) return;
         if (usedSlots >= props.billing().freeClientLimit()) {
             throw new ApiException(HttpStatus.PAYMENT_REQUIRED,
-                    "Plan darmowy obejmuje maksymalnie " + props.billing().freeClientLimit() + " podopiecznych. Przejdź na plan PRO, aby zapraszać kolejnych.");
+                    I18n.t("The free plan allows up to %s clients. Upgrade to PRO to invite more.", props.billing().freeClientLimit()));
         }
     }
 
@@ -80,7 +81,7 @@ public class BillingService {
     public String checkoutUrl(AuthUser me) {
         requireEnabled();
         if (props.billing().stripePriceId() == null || props.billing().stripePriceId().isBlank()) {
-            throw ApiException.badRequest("Brak skonfigurowanego cennika (STRIPE_PRICE_ID)");
+            throw ApiException.badRequest(I18n.t("No price configured (STRIPE_PRICE_ID)"));
         }
         try {
             Stripe.apiKey = props.billing().stripeSecretKey();
@@ -95,8 +96,8 @@ public class BillingService {
                     .build());
             return session.getUrl();
         } catch (StripeException e) {
-            log.warn("Stripe checkout nie powiódł się: {}", e.getMessage());
-            throw new ApiException(HttpStatus.BAD_GATEWAY, "Nie udało się połączyć z operatorem płatności");
+            log.warn("Stripe checkout failed: {}", e.getMessage());
+            throw new ApiException(HttpStatus.BAD_GATEWAY, I18n.t("Could not connect to the payment provider"));
         }
     }
 
@@ -104,14 +105,14 @@ public class BillingService {
     public String portalUrl(AuthUser me) {
         requireEnabled();
         BillingAccount acc = accounts.findById(me.id()).orElse(null);
-        if (acc == null || acc.getStripeCustomerId() == null) throw ApiException.badRequest("Nie masz jeszcze subskrypcji");
+        if (acc == null || acc.getStripeCustomerId() == null) throw ApiException.badRequest(I18n.t("You do not have a subscription yet"));
         try {
             Stripe.apiKey = props.billing().stripeSecretKey();
             return com.stripe.model.billingportal.Session.create(SessionCreateParams.builder()
                     .setCustomer(acc.getStripeCustomerId()).setReturnUrl(props.publicUrl() + "/billing").build()).getUrl();
         } catch (StripeException e) {
-            log.warn("Stripe portal nie powiódł się: {}", e.getMessage());
-            throw new ApiException(HttpStatus.BAD_GATEWAY, "Nie udało się połączyć z operatorem płatności");
+            log.warn("Stripe portal failed: {}", e.getMessage());
+            throw new ApiException(HttpStatus.BAD_GATEWAY, I18n.t("Could not connect to the payment provider"));
         }
     }
 
@@ -122,7 +123,7 @@ public class BillingService {
             return a;
         });
         if (acc.getStripeCustomerId() == null) {
-            User u = users.findById(me.id()).orElseThrow(() -> ApiException.notFound("Użytkownik"));
+            User u = users.findById(me.id()).orElseThrow(() -> ApiException.notFound("User"));
             Customer c = Customer.create(CustomerCreateParams.builder().setEmail(u.getEmail()).setName(u.getDisplayName())
                     .putMetadata("userId", String.valueOf(u.getId())).build());
             acc.setStripeCustomerId(c.getId());
@@ -133,13 +134,13 @@ public class BillingService {
 
     // ───────────── webhook ─────────────
 
-    /** Weryfikuje podpis Stripe (HMAC-SHA256 z tolerancją czasu) i aktualizuje stan subskrypcji. */
+    /** Verifies the Stripe signature (HMAC-SHA256 with a time tolerance) and updates the subscription state. */
     @Transactional
     public void handleWebhook(String payload, String signatureHeader) {
         requireEnabled();
         String secret = props.billing().stripeWebhookSecret();
         if (secret == null || secret.isBlank() || !verifySignature(payload, signatureHeader, secret, Instant.now().getEpochSecond())) {
-            throw ApiException.badRequest("Nieprawidłowy podpis webhooka");
+            throw ApiException.badRequest(I18n.t("Invalid webhook signature"));
         }
         try {
             JsonNode event = mapper.readTree(payload);
@@ -148,10 +149,10 @@ public class BillingService {
             switch (type) {
                 case "customer.subscription.created", "customer.subscription.updated" -> applySubscription(obj, obj.path("status").asText());
                 case "customer.subscription.deleted" -> applySubscription(obj, "canceled");
-                default -> log.debug("Pominięto zdarzenie Stripe {}", type);
+                default -> log.debug("Skipped Stripe event {}", type);
             }
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
-            throw ApiException.badRequest("Nieprawidłowe dane zdarzenia");
+            throw ApiException.badRequest(I18n.t("Invalid event data"));
         }
     }
 
@@ -164,7 +165,7 @@ public class BillingService {
             long end = sub.path("current_period_end").asLong(0);
             acc.setCurrentPeriodEnd(end > 0 ? Instant.ofEpochSecond(end) : null);
             acc.setUpdatedAt(Instant.now());
-        }, () -> log.warn("Webhook Stripe dla nieznanego klienta {}", customerId));
+        }, () -> log.warn("Stripe webhook for unknown customer {}", customerId));
     }
 
     static boolean verifySignature(String payload, String header, String secret, long nowEpochSeconds) {
@@ -199,6 +200,6 @@ public class BillingService {
     }
 
     private void requireEnabled() {
-        if (!props.billing().enabled()) throw ApiException.badRequest("Płatności nie są włączone");
+        if (!props.billing().enabled()) throw ApiException.badRequest(I18n.t("Payments are not enabled"));
     }
 }

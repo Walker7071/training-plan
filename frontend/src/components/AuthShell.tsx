@@ -1,19 +1,21 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import BodyMap from './body/BodyMap'
 import { Wordmark } from './Layout'
+import { t } from '../i18n'
+import LanguageSwitcher from '../i18n/LanguageSwitcher'
 
 const SHOWCASE: { name: string; hint: string; values: Record<string, number> }[] = [
-  { name: 'Wyciskanie sztangi leżąc', hint: 'Klatka piersiowa · Barki · Triceps', values: { chest: 1, 'deltoid-anterior': 0.5, triceps: 0.5 } },
-  { name: 'Martwy ciąg', hint: 'Prostowniki · Pośladki · Dwugłowe uda', values: { 'lower-back': 1, glutes: 1, hamstrings: 1, lats: 0.5, trapezius: 0.5, forearms: 0.5 } },
-  { name: 'Przysiad ze sztangą', hint: 'Czworogłowe · Pośladki', values: { quadriceps: 1, glutes: 0.5, adductors: 0.5, 'lower-back': 0.5 } },
-  { name: 'Podciąganie nachwytem', hint: 'Najszersze grzbietu · Biceps', values: { lats: 1, biceps: 0.5, rhomboids: 0.5, 'deltoid-posterior': 0.5 } },
+  { name: 'Barbell bench press', hint: 'Chest · Shoulders · Triceps', values: { chest: 1, 'deltoid-anterior': 0.5, triceps: 0.5 } },
+  { name: 'Deadlift', hint: 'Erectors · Glutes · Hamstrings', values: { 'lower-back': 1, glutes: 1, hamstrings: 1, lats: 0.5, trapezius: 0.5, forearms: 0.5 } },
+  { name: 'Barbell squat', hint: 'Quads · Glutes', values: { quadriceps: 1, glutes: 0.5, adductors: 0.5, 'lower-back': 0.5 } },
+  { name: 'Overhand pull-up', hint: 'Lats · Biceps', values: { lats: 1, biceps: 0.5, rhomboids: 0.5, 'deltoid-posterior': 0.5 } },
 ]
 
 function Showcase() {
   const [i, setI] = useState(0)
   useEffect(() => {
-    const t = setInterval(() => setI((n) => (n + 1) % SHOWCASE.length), 3200)
-    return () => clearInterval(t)
+    const timer = setInterval(() => setI((n) => (n + 1) % SHOWCASE.length), 3200)
+    return () => clearInterval(timer)
   }, [])
   const s = SHOWCASE[i]!
   return (
@@ -23,8 +25,8 @@ function Showcase() {
         <BodyMap values={s.values} view="both" />
       </div>
       <div key={i} className="mt-6 animate-rise text-center">
-        <div className="font-display text-2xl font-medium tracking-tight">{s.name}</div>
-        <div className="mt-1 text-sm text-slate-500 dark:text-slate-400">{s.hint}</div>
+        <div className="font-display text-2xl font-medium tracking-tight">{t(s.name)}</div>
+        <div className="mt-1 text-sm text-slate-500 dark:text-slate-400">{t(s.hint)}</div>
       </div>
       <div className="mt-5 flex justify-center gap-1.5">
         {SHOWCASE.map((_, n) => (
@@ -35,7 +37,7 @@ function Showcase() {
   )
 }
 
-/** Dwupanelowy układ ekranów logowania i rejestracji: marka + żywy pokaz sylwetki / formularz. */
+/** Two-panel layout of the sign-in and registration screens: brand + live body-model showcase / form. */
 export default function AuthShell({ title, subtitle, children, footer }: { title: string; subtitle: string; children: ReactNode; footer?: ReactNode }) {
   return (
     <div className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
@@ -44,10 +46,11 @@ export default function AuthShell({ title, subtitle, children, footer }: { title
         <Wordmark />
         <Showcase />
         <p className="max-w-md text-sm leading-relaxed text-slate-500 dark:text-slate-400">
-          Układaj plany dzień po dniu, zobacz które mięśnie pracują, prowadź dziennik treningowy i dziel się wynikami z trenerem.
+          {t('Build plans day by day, see which muscles are working, keep a training log and share your progress with a trainer.')}
         </p>
       </section>
-      <main className="flex items-center justify-center p-6 sm:p-12">
+      <main className="relative flex items-center justify-center p-6 sm:p-12">
+        <LanguageSwitcher className="absolute right-5 top-5" />
         <div className="w-full max-w-[26rem] animate-rise">
           <div className="mb-10 lg:hidden"><Wordmark /></div>
           <h1 className="font-display text-4xl font-medium tracking-tight">{title}</h1>

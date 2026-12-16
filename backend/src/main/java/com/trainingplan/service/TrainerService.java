@@ -1,5 +1,6 @@
 package com.trainingplan.service;
 
+import com.trainingplan.i18n.I18n;
 import com.trainingplan.domain.InvitationStatus;
 import com.trainingplan.domain.TrainerClient;
 import com.trainingplan.domain.User;
@@ -38,12 +39,12 @@ public class TrainerService {
 
     public RelationDto invite(AuthUser trainer, String email) {
         User client = users.findByEmailIgnoreCase(email.trim())
-                .orElseThrow(() -> ApiException.notFound("Użytkownik o takim adresie e-mail"));
-        if (client.getId().equals(trainer.id())) throw ApiException.badRequest("Nie możesz zaprosić samego siebie");
+                .orElseThrow(() -> ApiException.notFound("User with this e-mail address"));
+        if (client.getId().equals(trainer.id())) throw ApiException.badRequest(I18n.t("You cannot invite yourself"));
         billing.requireCapacity(trainer, relations.countByTrainerIdAndStatusIn(trainer.id(), EnumSet.of(InvitationStatus.ACTIVE, InvitationStatus.PENDING)));
         TrainerClient rel = relations.findByTrainerIdAndClientId(trainer.id(), client.getId()).orElse(null);
         if (rel != null) {
-            if (rel.getStatus() != InvitationStatus.DECLINED) throw ApiException.conflict("Zaproszenie już istnieje lub podopieczny jest już przypisany");
+            if (rel.getStatus() != InvitationStatus.DECLINED) throw ApiException.conflict(I18n.t("An invitation already exists or the client is already assigned"));
             rel.setStatus(InvitationStatus.PENDING);
         } else {
             rel = new TrainerClient();
@@ -58,11 +59,13 @@ public class TrainerService {
     private void notifyInvitation(Long trainerId, User client) {
         User trainer = users.getReferenceById(trainerId);
         String name = trainer.getDisplayName();
-        mail.send(client.getEmail(), "Zaproszenie od trenera – Training Plan",
-                MailService.layout("Masz nowe zaproszenie",
-                        org.springframework.web.util.HtmlUtils.htmlEscape(name) + " zaprasza Cię do współpracy. Po akceptacji trener będzie mógł tworzyć dla Ciebie plany i widzieć Twoje treningi – dostęp jest rejestrowany, a relację możesz zakończyć w każdej chwili.",
-                        "Zobacz zaproszenie", props.publicUrl() + "/my-trainer", "Jeśli nie znasz tej osoby, odrzuć zaproszenie."));
-        push.notifyUser(client.getId(), "Zaproszenie od trenera", name + " zaprasza Cię do współpracy", "/my-trainer");
+        String l = client.getLocale();
+        mail.send(client.getEmail(), I18n.tl(l, "Trainer invitation – Training Plan"),
+                MailService.layout(l, I18n.tl(l, "You have a new invitation"),
+                        I18n.tl(l, "%s invites you to work together. Once you accept, the trainer can create plans for you and see your workouts – access is logged and you can end the relationship at any time.",
+                                org.springframework.web.util.HtmlUtils.htmlEscape(name)),
+                        I18n.tl(l, "View invitation"), props.publicUrl() + "/my-trainer", I18n.tl(l, "If you do not know this person, decline the invitation.")));
+        push.notifyUser(client.getId(), I18n.tl(l, "Trainer invitation"), I18n.tl(l, "%s invites you to work together", name), "/my-trainer");
     }
 
     @Transactional(readOnly = true)
@@ -78,21 +81,22 @@ public class TrainerService {
     }
 
     public RelationDto respond(Long relationId, boolean accept, AuthUser me) {
-        TrainerClient r = relations.findById(relationId).orElseThrow(() -> ApiException.notFound("Zaproszenie"));
+        TrainerClient r = relations.findById(relationId).orElseThrow(() -> ApiException.notFound("Invitation"));
         if (!r.getClient().getId().equals(me.id()) || r.getStatus() != InvitationStatus.PENDING) {
-            throw ApiException.notFound("Zaproszenie");
+            throw ApiException.notFound("Invitation");
         }
         r.setStatus(accept ? InvitationStatus.ACTIVE : InvitationStatus.DECLINED);
-        push.notifyUser(r.getTrainer().getId(), accept ? "Zaproszenie przyjęte" : "Zaproszenie odrzucone",
-                me.email() + (accept ? " przyjął(-ęła) Twoje zaproszenie" : " odrzucił(-a) Twoje zaproszenie"), "/trainer/clients");
+        String tl = r.getTrainer().getLocale();
+        push.notifyUser(r.getTrainer().getId(), I18n.tl(tl, accept ? "Invitation accepted" : "Invitation declined"),
+                I18n.tl(tl, accept ? "%s accepted your invitation" : "%s declined your invitation", me.email()), "/trainer/clients");
         return toDto(r, r.getTrainer());
     }
 
-    /** Relację może zakończyć każda ze stron. */
+    /** Either side can end the relationship. */
     public void remove(Long relationId, AuthUser me) {
-        TrainerClient r = relations.findById(relationId).orElseThrow(() -> ApiException.notFound("Relacja"));
+        TrainerClient r = relations.findById(relationId).orElseThrow(() -> ApiException.notFound("Relationship"));
         if (!r.getClient().getId().equals(me.id()) && !r.getTrainer().getId().equals(me.id())) {
-            throw ApiException.notFound("Relacja");
+            throw ApiException.notFound("Relationship");
         }
         relations.delete(r);
     }

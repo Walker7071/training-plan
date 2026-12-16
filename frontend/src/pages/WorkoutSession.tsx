@@ -10,6 +10,7 @@ import TutorialLink from '../components/Tutorial'
 import { Button, Card, ErrorBox, Modal, Spinner, Textarea, cx } from '../components/ui'
 import { formatDateTime, formatVolume } from '../lib/format'
 import { enqueueSet, isNetworkError } from '../lib/offlineQueue'
+import { intlLocale, t } from '../i18n'
 
 const REST_DEFAULT = 90
 
@@ -28,12 +29,12 @@ function RestTimer({ seconds, onClose }: { seconds: number; onClose: () => void 
       role="timer"
     >
       <div>
-        <div className="text-[11px] uppercase tracking-wide opacity-70">Przerwa</div>
-        <div className="text-2xl font-bold tabular-nums">{left <= 0 ? 'Gotowe!' : `${mm}:${ss}`}</div>
+        <div className="text-[11px] uppercase tracking-wide opacity-70">{t('Rest')}</div>
+        <div className="text-2xl font-bold tabular-nums">{left <= 0 ? t('Done!') : `${mm}:${ss}`}</div>
       </div>
       <div className="flex flex-col gap-1">
         <button className="rounded bg-white/20 px-2 py-0.5 text-xs hover:bg-white/30" onClick={() => setLeft((l) => l + 15)}>+15 s</button>
-        <button className="rounded bg-white/20 px-2 py-0.5 text-xs hover:bg-white/30" onClick={onClose}>Zamknij</button>
+        <button className="rounded bg-white/20 px-2 py-0.5 text-xs hover:bg-white/30" onClick={onClose}>{t('Close')}</button>
       </div>
     </div>
   )
@@ -53,7 +54,7 @@ export default function WorkoutSession() {
   const [picker, setPicker] = useState(false)
   const [saved, setSaved] = useState<Date | null>(null)
   const initialised = useRef(false)
-  // zmiany wartości pojedynczych serii (ciężar, powtórzenia, RPE, ✓) – zapisywane punktowo, bez wysyłania całej sesji
+  // changes to individual set values (weight, reps, RPE, ✓) – saved per set, without sending the whole session
   const [dirtyKeys, setDirtyKeys] = useState<Set<string>>(new Set())
   const [setError, setSetError] = useState('')
   const setsRef = useRef<WorkoutSet[] | null>(null)
@@ -97,7 +98,7 @@ export default function WorkoutSession() {
     },
   })
 
-  // autozapis 2 s po ostatniej zmianie
+  // autosave 2 s after the last change
   useEffect(() => {
     if (!dirty || save.isPending) return
     const t = setTimeout(() => save.mutate({ finish: false }), 2000)
@@ -105,7 +106,7 @@ export default function WorkoutSession() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dirty, sets, notes])
 
-  // autozapis pojedynczych serii 0,7 s po ostatniej zmianie; bez sieci seria trafia do kolejki offline
+  // per-set autosave 0.7 s after the last change; offline the set goes to the offline queue
   useEffect(() => {
     if (!dirtyKeys.size || dirty) return
     const t = setTimeout(async () => {
@@ -155,7 +156,7 @@ export default function WorkoutSession() {
     return [...m.entries()].sort((a, b) => a[0] - b[0])
   }, [sets])
 
-  // mięśnie, które już pracowały w tym treningu
+  // muscles that already worked in this workout
   const exerciseIds = [...new Set(groups.map(([, g]) => g.exerciseId))].sort((a, b) => a - b)
   const exercisesQuery = useQuery({
     queryKey: ['exercises', 'by-ids', exerciseIds.join(',')],
@@ -213,20 +214,20 @@ export default function WorkoutSession() {
       <div className="min-w-0">
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold">{w.dayName ?? 'Trening'}</h1>
+            <h1 className="text-2xl font-bold">{w.dayName ?? t('Training')}</h1>
             <p className="text-sm text-slate-500">
               {w.planName && `${w.planName} · `}
               {formatDateTime(w.startedAt)}
-              {w.finishedAt && ' · zakończony'}
+              {w.finishedAt && t(' · finished')}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-slate-500">
-              {save.isPending ? 'Zapisywanie…' : dirty || dirtyKeys.size ? 'Niezapisane zmiany' : saved ? `Zapisano ${saved.toLocaleTimeString('pl-PL')}` : ''}
+              {save.isPending ? t('Saving…') : dirty || dirtyKeys.size ? t('Unsaved changes') : saved ? t('Saved {time}', { time: saved.toLocaleTimeString(intlLocale()) }) : ''}
             </span>
-            <Button variant="secondary" disabled={save.isPending || (!dirty && !dirtyKeys.size)} onClick={() => save.mutate({ finish: false })}>Zapisz</Button>
-            {!w.finishedAt && <Button disabled={save.isPending} onClick={() => save.mutate({ finish: true })}><Flag className="h-4 w-4" /> Zakończ trening</Button>}
-            <Button variant="ghost" onClick={() => confirm('Usunąć ten trening z dziennika?') && del.mutate()}>Usuń</Button>
+            <Button variant="secondary" disabled={save.isPending || (!dirty && !dirtyKeys.size)} onClick={() => save.mutate({ finish: false })}>{t('Save')}</Button>
+            {!w.finishedAt && <Button disabled={save.isPending} onClick={() => save.mutate({ finish: true })}><Flag className="h-4 w-4" /> {t('Finish workout')}</Button>}
+            <Button variant="ghost" onClick={() => confirm(t('Delete this workout from your log?')) && del.mutate()}>{t('Delete')}</Button>
           </div>
         </div>
         {save.isError && <div className="mb-3"><ErrorBox message={errorMessage(save.error)} /></div>}
@@ -237,26 +238,26 @@ export default function WorkoutSession() {
             <Card key={pos}>
               <div className="mb-2 flex items-center justify-between">
                 <h3 className="flex flex-wrap items-center gap-2 font-semibold">{g.name} <TutorialLink name={g.name} videoUrl={g.videoUrl} compact /></h3>
-                <Button size="sm" variant="ghost" onClick={() => addSet(pos)}>+ seria</Button>
+                <Button size="sm" variant="ghost" onClick={() => addSet(pos)}>{t('+ set')}</Button>
               </div>
               <table className="w-full text-sm">
                 <thead className="text-left text-xs text-slate-500">
                   <tr>
-                    <th className="w-10 py-1">Seria</th><th>Cel</th><th>Ciężar (kg)</th><th>Powt.</th><th>RPE</th><th className="w-10 text-center">✓</th><th className="w-8" />
+                    <th className="w-10 py-1">{t('Set')}</th><th>{t('Target')}</th><th>{t('Load (kg)')}</th><th>{t('Reps')}</th><th>RPE</th><th className="w-10 text-center">✓</th><th className="w-8" />
                   </tr>
                 </thead>
                 <tbody>
                   {g.sets.map((s) => (
                     <tr key={s.setNumber} className={cx('border-t border-slate-200/70 dark:border-white/[0.06]', s.completed && 'bg-emerald-500/[0.07]')}>
                       <td className="py-1.5 font-medium">{s.setNumber}</td>
-                      <td className="text-slate-500">{s.plannedReps ? `${s.plannedReps} powt.` : '–'}</td>
-                      <td><input aria-label={`Ciężar, seria ${s.setNumber}`} type="number" inputMode="decimal" step={0.5} min={0} className={cell} value={s.weight ?? ''} onChange={(e) => patch(pos, s.setNumber, { weight: e.target.value === '' ? null : Number(e.target.value) })} /></td>
-                      <td><input aria-label={`Powtórzenia, seria ${s.setNumber}`} type="number" inputMode="numeric" min={0} className={cell} value={s.reps ?? ''} onChange={(e) => patch(pos, s.setNumber, { reps: e.target.value === '' ? null : Number(e.target.value) })} /></td>
-                      <td><input aria-label={`RPE, seria ${s.setNumber}`} type="number" inputMode="decimal" step={0.5} min={0} max={10} className={cx(cell, 'w-16')} value={s.rpe ?? ''} onChange={(e) => patch(pos, s.setNumber, { rpe: e.target.value === '' ? null : Number(e.target.value) })} /></td>
+                      <td className="text-slate-500">{s.plannedReps ? t('{n} reps', { n: s.plannedReps }) : '–'}</td>
+                      <td><input aria-label={t('Load, set {n}', { n: s.setNumber })} type="number" inputMode="decimal" step={0.5} min={0} className={cell} value={s.weight ?? ''} onChange={(e) => patch(pos, s.setNumber, { weight: e.target.value === '' ? null : Number(e.target.value) })} /></td>
+                      <td><input aria-label={t('Reps, set {n}', { n: s.setNumber })} type="number" inputMode="numeric" min={0} className={cell} value={s.reps ?? ''} onChange={(e) => patch(pos, s.setNumber, { reps: e.target.value === '' ? null : Number(e.target.value) })} /></td>
+                      <td><input aria-label={t('RPE, set {n}', { n: s.setNumber })} type="number" inputMode="decimal" step={0.5} min={0} max={10} className={cx(cell, 'w-16')} value={s.rpe ?? ''} onChange={(e) => patch(pos, s.setNumber, { rpe: e.target.value === '' ? null : Number(e.target.value) })} /></td>
                       <td className="text-center">
                         <input
                           type="checkbox"
-                          aria-label={`Seria ${s.setNumber} wykonana`}
+                          aria-label={t('Set {n} completed', { n: s.setNumber })}
                           className="h-5 w-5 accent-[var(--color-blue-500)]"
                           checked={s.completed}
                           onChange={(e) => {
@@ -266,31 +267,31 @@ export default function WorkoutSession() {
                           }}
                         />
                       </td>
-                      <td><button className="text-slate-400 hover:text-red-600" aria-label={`Usuń serię ${s.setNumber}`} onClick={() => removeSet(pos, s.setNumber)}><X className="h-4 w-4" /></button></td>
+                      <td><button className="text-slate-400 hover:text-red-600" aria-label={t('Remove set {n}', { n: s.setNumber })} onClick={() => removeSet(pos, s.setNumber)}><X className="h-4 w-4" /></button></td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </Card>
           ))}
-          {!groups.length && <Card><p className="text-sm text-slate-500">Ten trening nie ma jeszcze ćwiczeń – dodaj pierwsze.</p></Card>}
-          <Button variant="secondary" onClick={() => setPicker(true)}>+ Dodaj ćwiczenie</Button>
+          {!groups.length && <Card><p className="text-sm text-slate-500">{t('This workout has no exercises yet – add the first one.')}</p></Card>}
+          <Button variant="secondary" onClick={() => setPicker(true)}>{t('+ Add exercise')}</Button>
         </div>
 
         <div className="mt-4">
-          <Textarea placeholder="Notatki do treningu (samopoczucie, uwagi…)" value={notes} onChange={(e) => { setNotes(e.target.value); setDirty(true) }} />
+          <Textarea placeholder={t('Workout notes (how you feel, remarks…)')} value={notes} onChange={(e) => { setNotes(e.target.value); setDirty(true) }} />
         </div>
       </div>
 
       <aside className="space-y-4 xl:sticky xl:top-20 xl:self-start">
         <Card>
           <div className="grid grid-cols-2 gap-2 text-center">
-            <div><div className="text-2xl font-bold">{completed.length}</div><div className="text-xs text-slate-500">serii wykonanych</div></div>
-            <div><div className="text-2xl font-bold">{formatVolume(volume)}</div><div className="text-xs text-slate-500">objętość</div></div>
+            <div><div className="text-2xl font-bold">{completed.length}</div><div className="text-xs text-slate-500">{t('sets completed')}</div></div>
+            <div><div className="text-2xl font-bold">{formatVolume(volume)}</div><div className="text-xs text-slate-500">{t('volume')}</div></div>
           </div>
         </Card>
         <Card>
-          <h3 className="mb-2 text-center text-sm font-semibold">Mięśnie pracujące w tym treningu</h3>
+          <h3 className="mb-2 text-center text-sm font-semibold">{t('Muscles worked in this workout')}</h3>
           <BodyMap values={worked} mode="heat" />
           <div className="mt-2"><BodyLegend mode="heat" /></div>
         </Card>
@@ -298,7 +299,7 @@ export default function WorkoutSession() {
 
       {timer && <RestTimer key={timer.nonce} seconds={timer.seconds} onClose={() => setTimer(null)} />}
       {picker && (
-        <Modal title="Dodaj ćwiczenie do treningu" wide onClose={() => setPicker(false)}>
+        <Modal title={t('Add exercise to workout')} wide onClose={() => setPicker(false)}>
           <ExerciseBrowser compact onPick={addExercise} />
         </Modal>
       )}

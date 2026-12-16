@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-/** Panel trenera (wymaga roli TRAINER/ADMIN – patrz SecurityConfig). */
+/** Trainer panel (requires the TRAINER/ADMIN role – see SecurityConfig). */
 @RestController
 @RequiredArgsConstructor
 public class TrainerController {
@@ -59,7 +59,7 @@ public class TrainerController {
         return workouts.list(clientId, PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100)));
     }
 
-    // strona podopiecznego – dostępne dla każdego zalogowanego
+    // the client's side – available to every signed-in user
     @GetMapping("/api/relations/invitations")
     public List<RelationDto> invitations(@AuthenticationPrincipal AuthUser me) {
         return trainers.pendingInvitations(me);

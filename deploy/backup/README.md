@@ -1,33 +1,33 @@
-# Kopie zapasowe i przywracanie
+# Backups and restore
 
-Kontener `backup` robi `pg_dump` zaraz po starcie i potem codziennie o `BACKUP_HOUR_UTC`, kompresuje do
-`/backups/trainingplan-<data>.sql.gz` (wolumen `backups`) i usuwa pliki starsze niż `BACKUP_KEEP_DAYS` (domyślnie 14).
+The `backup` container runs `pg_dump` right after start and then daily at `BACKUP_HOUR_UTC`, compresses it to
+`/backups/trainingplan-<date>.sql.gz` (the `backups` volume) and removes files older than `BACKUP_KEEP_DAYS` (14 by default).
 
-> **Kopia na tym samym serwerze nie jest kopią zapasową.** Wolumen `backups` chroni przed błędem aplikacji lub
-> pomyłką, ale nie przed utratą maszyny. Skopiuj pliki poza serwer (np. `rclone sync` do S3/R2/Backblaze,
-> zadanie cron na hoście) albo – prościej – użyj zarządzanej bazy z automatycznymi backupami i PITR.
+> **A copy on the same server is not a backup.** The `backups` volume protects against an application bug or a
+> mistake, but not against losing the machine. Copy the files off the server (e.g. `rclone sync` to S3/R2/Backblaze,
+> a cron job on the host) or – simpler – use a managed database with automatic backups and PITR.
 
-## Sprawdzenie, że backupy powstają
+## Checking that backups are created
 
 ```sh
 docker compose -f deploy/docker-compose.prod.yml logs backup
 docker compose -f deploy/docker-compose.prod.yml exec backup ls -lh /backups
 ```
 
-## Przywracanie (test **koniecznie** przed potrzebą!)
+## Restore (test it **before** you need it!)
 
-1. Zatrzymaj aplikację: `docker compose -f deploy/docker-compose.prod.yml stop backend`
-2. Utwórz czystą bazę:
+1. Stop the application: `docker compose -f deploy/docker-compose.prod.yml stop backend`
+2. Create a clean database:
    ```sh
    docker compose -f deploy/docker-compose.prod.yml exec db psql -U trainingplan -d postgres \
      -c "DROP DATABASE trainingplan" -c "CREATE DATABASE trainingplan OWNER trainingplan"
    ```
-3. Wczytaj zrzut:
+3. Load the dump:
    ```sh
    docker compose -f deploy/docker-compose.prod.yml exec -T backup sh -c \
      "gunzip -c /backups/trainingplan-XXXXXXXX-XXXXXX.sql.gz | psql -v ON_ERROR_STOP=1 --single-transaction"
    ```
-4. Uruchom aplikację: `docker compose -f deploy/docker-compose.prod.yml start backend` (Flyway zweryfikuje schemat).
+4. Start the application: `docker compose -f deploy/docker-compose.prod.yml start backend` (Flyway will verify the schema).
 
-Zdjęcia ćwiczeń nie są w zrzucie bazy – przy `STORAGE_TYPE=local` kopiuj wolumen `uploads`, przy S3 włącz
-wersjonowanie bucketu.
+Exercise photos are not part of the database dump – with `STORAGE_TYPE=local` copy the `uploads` volume, with S3 enable
+bucket versioning.

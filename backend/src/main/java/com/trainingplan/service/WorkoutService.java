@@ -1,5 +1,6 @@
 package com.trainingplan.service;
 
+import com.trainingplan.i18n.I18n;
 import com.trainingplan.domain.*;
 import com.trainingplan.dto.WorkoutDtos.*;
 import com.trainingplan.repo.*;
@@ -28,13 +29,13 @@ public class WorkoutService {
     private final UserRepository users;
     private final AccessService access;
 
-    /** Rozpoczyna trening: z dnia planu (serie wstępnie wypełnione) lub pusty, „wolny”. */
+    /** Starts a workout: from a plan day (sets pre-filled) or an empty, "free" one. */
     public WorkoutDto start(StartWorkoutRequest req, AuthUser me) {
         WorkoutSession s = new WorkoutSession();
         s.setUser(users.getReferenceById(me.id()));
         if (req.dayId() != null) {
-            TrainingDay day = days.findById(req.dayId()).orElseThrow(() -> ApiException.notFound("Dzień"));
-            if (!day.getPlan().getOwner().getId().equals(me.id())) throw ApiException.notFound("Dzień");
+            TrainingDay day = days.findById(req.dayId()).orElseThrow(() -> ApiException.notFound("Day"));
+            if (!day.getPlan().getOwner().getId().equals(me.id())) throw ApiException.notFound("Day");
             s.setPlan(day.getPlan());
             s.setDayName(day.getName());
             for (DayExercise de : day.getExercises()) {
@@ -52,7 +53,7 @@ public class WorkoutService {
                 }
             }
         } else {
-            s.setDayName(req.name() != null && !req.name().isBlank() ? req.name().trim() : "Wolny trening");
+            s.setDayName(req.name() != null && !req.name().isBlank() ? req.name().trim() : I18n.t("Free workout"));
         }
         return toDto(sessions.save(s));
     }
@@ -71,10 +72,10 @@ public class WorkoutService {
 
     public WorkoutDto update(Long id, UpdateWorkoutRequest req, AuthUser me) {
         WorkoutSession s = load(id);
-        if (!s.getUser().getId().equals(me.id())) throw ApiException.notFound("Trening");
+        if (!s.getUser().getId().equals(me.id())) throw ApiException.notFound("Workout");
         Set<Long> ids = req.sets().stream().map(SetRequest::exerciseId).collect(Collectors.toSet());
         Map<Long, Exercise> found = exercises.findAllById(ids).stream().collect(Collectors.toMap(Exercise::getId, Function.identity()));
-        if (!found.keySet().containsAll(ids)) throw ApiException.badRequest("Nieznane ćwiczenie w serii");
+        if (!found.keySet().containsAll(ids)) throw ApiException.badRequest(I18n.t("Unknown exercise in set"));
 
         s.setNotes(req.notes() == null || req.notes().isBlank() ? null : req.notes().trim());
         s.getSets().clear();
@@ -97,13 +98,13 @@ public class WorkoutService {
     }
 
     /**
-     * Zapisuje (upsert) jedną serię – klient wysyła tylko to, co zmienił, zamiast całej sesji.
-     * Seria identyfikowana jest trójką (ćwiczenie, pozycja, numer serii).
+     * Saves (upserts) a single set – the client sends only what changed instead of the whole session.
+     * A set is identified by the triple (exercise, position, set number).
      */
     public SetDto saveSet(Long sessionId, SetRequest r, AuthUser me) {
         WorkoutSession s = load(sessionId);
-        if (!s.getUser().getId().equals(me.id())) throw ApiException.notFound("Trening");
-        Exercise ex = exercises.findById(r.exerciseId()).orElseThrow(() -> ApiException.badRequest("Nieznane ćwiczenie w serii"));
+        if (!s.getUser().getId().equals(me.id())) throw ApiException.notFound("Workout");
+        Exercise ex = exercises.findById(r.exerciseId()).orElseThrow(() -> ApiException.badRequest(I18n.t("Unknown exercise in set")));
         WorkoutSet ws = s.getSets().stream()
                 .filter(x -> x.getExercise().getId().equals(r.exerciseId()) && x.getExercisePosition() == r.exercisePosition()
                         && x.getSetNumber() == r.setNumber())
@@ -123,19 +124,19 @@ public class WorkoutService {
         ws.setCompleted(r.completed());
         sessions.flush();
         WorkoutSet saved = ws;
-        return new SetDto(saved.getId(), ex.getId(), ex.getName(), ex.getVideoUrl(), saved.getExercisePosition(), saved.getSetNumber(),
+        return new SetDto(saved.getId(), ex.getId(), ex.displayName(), ex.getVideoUrl(), saved.getExercisePosition(), saved.getSetNumber(),
                 saved.getPlannedReps(), saved.getReps(), saved.getWeight(), saved.getRpe(), saved.isCompleted());
     }
 
     public WorkoutDto finish(Long id, FinishWorkoutRequest req, AuthUser me) {
         WorkoutSession s = load(id);
-        if (!s.getUser().getId().equals(me.id())) throw ApiException.notFound("Trening");
+        if (!s.getUser().getId().equals(me.id())) throw ApiException.notFound("Workout");
         if (req != null && req.notes() != null) s.setNotes(req.notes().isBlank() ? null : req.notes().trim());
         if (s.getFinishedAt() == null) s.setFinishedAt(Instant.now());
         return toDto(s);
     }
 
-    /** Wszystkie treningi użytkownika (eksport danych). */
+    /** All of a user's workouts (data export). */
     @Transactional(readOnly = true)
     public List<WorkoutDto> allFor(Long userId) {
         return sessions.findByUserIdOrderByStartedAtDesc(userId, Pageable.unpaged()).map(this::toDto).getContent();
@@ -143,12 +144,12 @@ public class WorkoutService {
 
     public void delete(Long id, AuthUser me) {
         WorkoutSession s = load(id);
-        if (!s.getUser().getId().equals(me.id())) throw ApiException.notFound("Trening");
+        if (!s.getUser().getId().equals(me.id())) throw ApiException.notFound("Workout");
         sessions.delete(s);
     }
 
     private WorkoutSession load(Long id) {
-        return sessions.findById(id).orElseThrow(() -> ApiException.notFound("Trening"));
+        return sessions.findById(id).orElseThrow(() -> ApiException.notFound("Workout"));
     }
 
     private BigDecimal lastWeight(Long userId, Long exerciseId) {
@@ -164,7 +165,7 @@ public class WorkoutService {
     private WorkoutDto toDto(WorkoutSession s) {
         List<SetDto> sets = s.getSets().stream()
                 .sorted(Comparator.comparingInt(WorkoutSet::getExercisePosition).thenComparingInt(WorkoutSet::getSetNumber))
-                .map(x -> new SetDto(x.getId(), x.getExercise().getId(), x.getExercise().getName(), x.getExercise().getVideoUrl(), x.getExercisePosition(),
+                .map(x -> new SetDto(x.getId(), x.getExercise().getId(), x.getExercise().displayName(), x.getExercise().getVideoUrl(), x.getExercisePosition(),
                         x.getSetNumber(), x.getPlannedReps(), x.getReps(), x.getWeight(), x.getRpe(), x.isCompleted()))
                 .toList();
         return new WorkoutDto(s.getId(), s.getPlan() == null ? null : s.getPlan().getId(),

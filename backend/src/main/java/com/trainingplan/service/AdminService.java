@@ -1,5 +1,6 @@
 package com.trainingplan.service;
 
+import com.trainingplan.i18n.I18n;
 import com.trainingplan.domain.ApprovalStatus;
 import com.trainingplan.domain.Role;
 import com.trainingplan.domain.User;
@@ -38,19 +39,19 @@ public class AdminService {
 
     public UserDto setRole(Long id, Role role, AuthUser me) {
         User u = load(id);
-        if (u.getId().equals(me.id())) throw ApiException.badRequest("Nie możesz zmienić własnej roli");
+        if (u.getId().equals(me.id())) throw ApiException.badRequest(I18n.t("You cannot change your own role"));
         u.setRole(role);
         return AuthService.toDto(u);
     }
 
     public UserDto setEnabled(Long id, boolean enabled, AuthUser me) {
         User u = load(id);
-        if (u.getId().equals(me.id())) throw ApiException.badRequest("Nie możesz zablokować własnego konta");
+        if (u.getId().equals(me.id())) throw ApiException.badRequest(I18n.t("You cannot block your own account"));
         u.setEnabled(enabled);
         return AuthService.toDto(u);
     }
 
     private User load(Long id) {
-        return users.findById(id).orElseThrow(() -> ApiException.notFound("Użytkownik"));
+        return users.findById(id).orElseThrow(() -> ApiException.notFound("User"));
     }
 }

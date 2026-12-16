@@ -25,14 +25,12 @@ public class DocxPlanExporter implements PlanExporter {
         try (XWPFDocument doc = new XWPFDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             run(doc.createParagraph(), plan.name(), 22, true, "1E40AF");
             if (plan.description() != null) run(doc.createParagraph(), plan.description(), 11, false, null);
-            String meta = "Właściciel: " + plan.ownerName() + (plan.createdByName() != null ? "  •  Przygotował(a): " + plan.createdByName() : "")
-                    + "  •  Dni treningowe: " + plan.days().size();
-            run(doc.createParagraph(), meta, 9, false, "6B7280");
+            run(doc.createParagraph(), PlanFormat.meta(plan), 9, false, "6B7280");
 
             for (DayDto day : plan.days()) {
                 XWPFParagraph h = doc.createParagraph();
                 h.setSpacingBefore(240);
-                run(h, "Dzień " + (day.position() + 1) + " – " + day.name(), 14, true, null);
+                run(h, PlanFormat.dayTitle(day), 14, true, null);
                 if (day.notes() != null) {
                     XWPFRun r = doc.createParagraph().createRun();
                     r.setItalic(true);
@@ -40,7 +38,7 @@ public class DocxPlanExporter implements PlanExporter {
                     r.setText(day.notes());
                 }
                 if (day.exercises().isEmpty()) {
-                    run(doc.createParagraph(), "Brak ćwiczeń.", 9, false, "6B7280");
+                    run(doc.createParagraph(), PlanFormat.noExercises(), 9, false, "6B7280");
                     continue;
                 }
                 XWPFTable table = doc.createTable(day.exercises().size() + 1, 6);
@@ -52,7 +50,7 @@ public class DocxPlanExporter implements PlanExporter {
                 table.setLeftBorder(XWPFTable.XWPFBorderType.SINGLE, 4, 0, "BBBBBB");
                 table.setRightBorder(XWPFTable.XWPFBorderType.SINGLE, 4, 0, "BBBBBB");
 
-                String[] heads = {"#", "Ćwiczenie", "Serie × powt.", "Przerwa", "Obciążenie", "Mięśnie"};
+                String[] heads = PlanFormat.heads();
                 XWPFTableRow header = table.getRow(0);
                 for (int c = 0; c < heads.length; c++) {
                     XWPFTableCell cell = header.getCell(c);

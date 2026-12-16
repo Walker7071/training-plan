@@ -1,26 +1,31 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Wordmark } from '../components/Layout'
+import { t } from '../i18n'
+import LanguageSwitcher from '../i18n/LanguageSwitcher'
+import { formatDate } from '../lib/format'
 
-const OPERATOR = import.meta.env.VITE_OPERATOR_NAME || '[Nazwa administratora serwisu]'
-const CONTACT = import.meta.env.VITE_CONTACT_EMAIL || 'kontakt@example.com'
-const UPDATED = '16 grudnia 2026'
+const OPERATOR = import.meta.env.VITE_OPERATOR_NAME || '[Operator name]'
+const CONTACT = import.meta.env.VITE_CONTACT_EMAIL || 'contact@example.com'
+const UPDATED = '2026-12-16'
 
 function LegalShell({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="mx-auto max-w-3xl px-6 py-10 sm:py-16">
       <div className="mb-10 flex items-center justify-between">
         <Link to="/"><Wordmark /></Link>
-        <Link to="/login" className="text-sm font-medium text-blue-700 hover:underline dark:text-blue-300">Zaloguj się</Link>
+        <div className="flex items-center gap-4">
+          <LanguageSwitcher />
+          <Link to="/login" className="text-sm font-medium text-blue-700 hover:underline dark:text-blue-300">{t('Sign in')}</Link>
+        </div>
       </div>
       <h1 className="font-display text-4xl font-medium tracking-tight">{title}</h1>
-      <p className="mb-8 mt-2 text-sm text-slate-500">Ostatnia aktualizacja: {UPDATED}</p>
+      <p className="mb-8 mt-2 text-sm text-slate-500">{t('Last updated:')} {formatDate(UPDATED)}</p>
       <div className="space-y-6 text-[15px] leading-relaxed text-slate-700 dark:text-slate-300 [&_h2]:mb-2 [&_h2]:font-display [&_h2]:text-xl [&_h2]:font-medium [&_h2]:text-slate-900 dark:[&_h2]:text-slate-100 [&_li]:ml-5 [&_li]:list-disc [&_li]:py-0.5">
         {children}
       </div>
       <p className="mt-12 rounded-xl border border-dashed border-slate-300 p-4 text-xs text-slate-500 dark:border-white/10">
-        Dokument jest szablonem opracowanym na potrzeby projektu. Przed uruchomieniem produkcyjnym uzupełnij dane administratora
-        (zmienne <code>VITE_OPERATOR_NAME</code> i <code>VITE_CONTACT_EMAIL</code>) i zweryfikuj treść z prawnikiem.
+        {t('This document is a template prepared for the project. Before going to production, fill in the operator details (the variables')} <code>VITE_OPERATOR_NAME</code> {t('and')} <code>VITE_CONTACT_EMAIL</code>{t(') and have the text reviewed by a lawyer.')}
       </p>
     </div>
   )
@@ -28,64 +33,59 @@ function LegalShell({ title, children }: { title: string; children: ReactNode })
 
 export function Privacy() {
   return (
-    <LegalShell title="Polityka prywatności">
+    <LegalShell title={t('Privacy policy')}>
       <section>
-        <h2>1. Administrator danych</h2>
-        <p>Administratorem Twoich danych osobowych jest {OPERATOR}. Kontakt w sprawach danych: <a className="text-blue-700 underline dark:text-blue-300" href={`mailto:${CONTACT}`}>{CONTACT}</a>.</p>
+        <h2>{t('1. Data controller')}</h2>
+        <p>{t('The controller of your personal data is')} {OPERATOR}{t('. Contact for data matters:')} <a className="text-blue-700 underline dark:text-blue-300" href={`mailto:${CONTACT}`}>{CONTACT}</a>.</p>
       </section>
       <section>
-        <h2>2. Jakie dane przetwarzamy</h2>
+        <h2>{t('2. What data we process')}</h2>
         <ul>
-          <li>dane konta: adres e-mail, imię lub pseudonim, hasło (przechowywane wyłącznie jako skrót bcrypt), rola, daty utworzenia i akceptacji regulaminu;</li>
-          <li>dane treningowe: plany, dzienniki treningowe (ciężary, powtórzenia, RPE), notatki;</li>
-          <li>dane dotyczące zdrowia i sylwetki, jeśli je wprowadzisz: masa ciała, procent tkanki tłuszczowej, obwody ciała;</li>
-          <li>dane techniczne: adres IP, identyfikator żądania i znaczniki czasu w logach serwera, tokeny sesji (przechowywane jako skróty).</li>
+          <li>{t('account data: e-mail address, name or nickname, password (stored only as a bcrypt hash), role, creation date and the date the terms were accepted;')}</li>
+          <li>{t('training data: plans, training logs (weights, repetitions, RPE), notes;')}</li>
+          <li>{t('health and body data, if you enter them: body weight, body-fat percentage, body circumferences;')}</li>
+          <li>{t('technical data: IP address, request ID and timestamps in server logs, session tokens (stored as hashes).')}</li>
         </ul>
       </section>
       <section>
-        <h2>3. Cele i podstawy prawne</h2>
+        <h2>{t('3. Purposes and legal bases')}</h2>
         <ul>
-          <li>świadczenie usługi planowania i prowadzenia dziennika treningowego – art. 6 ust. 1 lit. b RODO (umowa);</li>
-          <li>dane o zdrowiu (pomiary ciała) – art. 9 ust. 2 lit. a RODO (Twoja zgoda; wprowadzenie danych jest dobrowolne i możesz je w każdej chwili usunąć);</li>
-          <li>bezpieczeństwo, zapobieganie nadużyciom (limity żądań, blokada konta, dziennik dostępu) – art. 6 ust. 1 lit. f RODO (prawnie uzasadniony interes);</li>
-          <li>wiadomości e-mail dotyczące konta (potwierdzenie adresu, reset hasła, zaproszenia) – art. 6 ust. 1 lit. b RODO.</li>
+          <li>{t('providing the planning and training-log service – Art. 6(1)(b) GDPR (contract);')}</li>
+          <li>{t('health data (body measurements) – Art. 9(2)(a) GDPR (your consent; entering the data is voluntary and you can delete it at any time);')}</li>
+          <li>{t('security and abuse prevention (rate limits, account lockout, access log) – Art. 6(1)(f) GDPR (legitimate interest);')}</li>
+          <li>{t('account e-mails (address confirmation, password reset, invitations) – Art. 6(1)(b) GDPR.')}</li>
         </ul>
       </section>
       <section>
-        <h2>4. Udostępnianie danych trenerowi</h2>
+        <h2>{t('4. Sharing data with a trainer')}</h2>
         <p>
-          Trener zyskuje wgląd w Twoje plany, treningi, statystyki i pomiary <strong>wyłącznie po zaakceptowaniu przez Ciebie jego zaproszenia</strong>.
-          Każdy taki dostęp jest zapisywany w dzienniku dostępu, który widzisz w ustawieniach konta. Relację możesz zakończyć w dowolnej chwili –
-          dostęp wygasa natychmiast.
+          {t('A trainer gets access to your plans, workouts, statistics and measurements')} <strong>{t('only after you accept their invitation')}</strong>{t('. Every such access is recorded in the access log you can see in your account settings. You can end the relationship at any time – access ends immediately.')}
         </p>
       </section>
       <section>
-        <h2>5. Odbiorcy danych</h2>
+        <h2>{t('5. Data recipients')}</h2>
         <p>
-          Dane mogą być powierzane dostawcom infrastruktury (hosting, baza danych, wysyłka e-mail, ewentualnie operator płatności dla trenerów
-          oraz usługa monitoringu błędów) na podstawie umów powierzenia. Nie sprzedajemy danych i nie wykorzystujemy ich do reklamy.
+          {t('Data may be entrusted to infrastructure providers (hosting, database, e-mail delivery, optionally a payment provider for trainers and an error-monitoring service) under data processing agreements. We do not sell data or use it for advertising.')}
         </p>
       </section>
       <section>
-        <h2>6. Okres przechowywania</h2>
-        <p>Dane przechowujemy do czasu usunięcia konta. Po usunięciu konta plany, treningi, pomiary i relacje z trenerami są trwale kasowane; kopie zapasowe wygasają w ciągu 35 dni. Logi serwera są przechowywane do 30 dni.</p>
+        <h2>{t('6. Retention period')}</h2>
+        <p>{t('We keep your data until you delete your account. After deletion, plans, workouts, measurements and trainer relationships are permanently erased; backups expire within 35 days. Server logs are kept for up to 30 days.')}</p>
       </section>
       <section>
-        <h2>7. Twoje prawa</h2>
+        <h2>{t('7. Your rights')}</h2>
         <ul>
-          <li>dostęp do danych i ich przenoszenie – przycisk „Pobierz moje dane” w ustawieniach konta (plik JSON);</li>
-          <li>usunięcie danych – „Usuń konto” w ustawieniach konta;</li>
-          <li>sprostowanie danych – edycja w aplikacji lub kontakt z administratorem;</li>
-          <li>ograniczenie przetwarzania, sprzeciw oraz cofnięcie zgody – kontakt z administratorem;</li>
-          <li>skarga do Prezesa Urzędu Ochrony Danych Osobowych (uodo.gov.pl).</li>
+          <li>{t('access and portability – the “Download my data” button in account settings (JSON file);')}</li>
+          <li>{t('erasure – “Delete account” in account settings;')}</li>
+          <li>{t('rectification – edit in the app or contact the controller;')}</li>
+          <li>{t('restriction of processing, objection and withdrawal of consent – contact the controller;')}</li>
+          <li>{t('a complaint to the supervisory authority (in Poland: the President of the Personal Data Protection Office, uodo.gov.pl).')}</li>
         </ul>
       </section>
       <section>
-        <h2>8. Pliki cookies i pamięć lokalna</h2>
+        <h2>{t('8. Cookies and local storage')}</h2>
         <p>
-          Aplikacja nie używa cookies śledzących ani reklamowych. W pamięci lokalnej przeglądarki przechowujemy wyłącznie dane niezbędne do działania:
-          tokeny sesji, wybrany motyw oraz – dla trybu offline – kolejkę niewysłanych serii treningowych i pamięć podręczną odpowiedzi API
-          (czyszczone przy wylogowaniu).
+          {t('The app does not use tracking or advertising cookies. In the browser’s local storage we keep only what is needed to run the app: session tokens, the selected theme and language and – for offline mode – the queue of unsent workout sets and a cache of API responses (cleared on sign-out).')}
         </p>
       </section>
     </LegalShell>
@@ -94,34 +94,34 @@ export function Privacy() {
 
 export function Terms() {
   return (
-    <LegalShell title="Regulamin">
+    <LegalShell title={t('Terms of service')}>
       <section>
-        <h2>1. Usługa</h2>
-        <p>Training Plan to aplikacja do układania planów treningowych, prowadzenia dziennika treningowego i współpracy z trenerem. Usługodawcą jest {OPERATOR}.</p>
+        <h2>{t('1. The service')}</h2>
+        <p>{t('Training Plan is an application for building training plans, keeping a training log and working with a trainer. The service provider is')} {OPERATOR}.</p>
       </section>
       <section>
-        <h2>2. Konto</h2>
-        <p>Rejestrując się, podajesz prawdziwy adres e-mail i dbasz o poufność hasła. Konto jest osobiste. Możemy zablokować konto naruszające regulamin lub bezpieczeństwo serwisu.</p>
+        <h2>{t('2. Account')}</h2>
+        <p>{t('By signing up you provide a real e-mail address and keep your password confidential. The account is personal. We may block an account that violates the terms or the security of the service.')}</p>
       </section>
       <section>
-        <h2>3. Treści użytkowników</h2>
-        <p>Ćwiczenia proponowane do katalogu podlegają moderacji. Zabronione jest zamieszczanie treści bezprawnych, wprowadzających w błąd oraz linków do szkodliwych stron. Linki do filmów instruktażowych prowadzą do serwisów zewnętrznych, za które nie odpowiadamy.</p>
+        <h2>{t('3. User content')}</h2>
+        <p>{t('Exercises suggested for the library are moderated. Posting unlawful or misleading content or links to harmful sites is prohibited. Links to instructional videos lead to external services we are not responsible for.')}</p>
       </section>
       <section>
-        <h2>4. Odpowiedzialność za zdrowie</h2>
-        <p><strong>Aplikacja nie jest poradą medyczną ani dietetyczną.</strong> Przed rozpoczęciem treningu skonsultuj się z lekarzem, jeśli masz przeciwwskazania. Ćwiczysz na własną odpowiedzialność.</p>
+        <h2>{t('4. Health responsibility')}</h2>
+        <p><strong>{t('The app is not medical or dietary advice.')}</strong> {t('Consult a doctor before training if you have any contraindications. You exercise at your own risk.')}</p>
       </section>
       <section>
-        <h2>5. Plan trenera</h2>
-        <p>Konto trenera może być bezpłatne w ograniczonym zakresie (limit podopiecznych) lub płatne w ramach planu PRO. Płatności obsługuje zewnętrzny operator; subskrypcję można anulować w każdej chwili w portalu rozliczeń, a dostęp trwa do końca opłaconego okresu.</p>
+        <h2>{t('5. Trainer plan')}</h2>
+        <p>{t('A trainer account can be free with limits (client cap) or paid under the PRO plan. Payments are handled by an external provider; the subscription can be cancelled at any time in the billing portal and access lasts until the end of the paid period.')}</p>
       </section>
       <section>
-        <h2>6. Usunięcie konta</h2>
-        <p>Konto możesz usunąć samodzielnie w ustawieniach. Operacja jest nieodwracalna.</p>
+        <h2>{t('6. Account deletion')}</h2>
+        <p>{t('You can delete your account yourself in the settings. This cannot be undone.')}</p>
       </section>
       <section>
-        <h2>7. Zmiany regulaminu</h2>
-        <p>O istotnych zmianach powiadomimy z wyprzedzeniem. Dalsze korzystanie z serwisu po wejściu zmian w życie oznacza ich akceptację.</p>
+        <h2>{t('7. Changes to the terms')}</h2>
+        <p>{t('We will announce material changes in advance. Continuing to use the service after the changes take effect means you accept them.')}</p>
       </section>
     </LegalShell>
   )

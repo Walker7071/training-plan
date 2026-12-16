@@ -11,7 +11,7 @@ FROM eclipse-temurin:21-jre
 WORKDIR /app
 RUN useradd --system --uid 1001 appuser \
  && mkdir -p /data/uploads && chown appuser /data/uploads
-# katalog zdjęć (STORAGE_TYPE=local); nazwany wolumen dziedziczy właściciela z obrazu
+# photo directory (STORAGE_TYPE=local); a named volume inherits the owner from the image
 VOLUME /data/uploads
 COPY --from=build /app/target/training-plan-backend-*.jar app.jar
 USER appuser

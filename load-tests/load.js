@@ -1,7 +1,7 @@
-// Test obciążeniowy "realistycznego użytkownika": rejestracja → plan → trening z zapisem serii → eksport PDF.
+// Load test of a "realistic user": sign-up → plan → workout with set saving → PDF export.
 //   docker run --rm --network host -v "$PWD/load-tests:/scripts" -e BASE_URL=http://localhost:8080 -e VUS=50 grafana/k6 run /scripts/load.js
-// Wymaga stosu z RATE_LIMIT_ENABLED=false. Każdy VU tworzy własne konto (hasło testowe, konto jednorazowe) –
-// uruchamiaj na bazie testowej, nie produkcyjnej.
+// Requires a stack with RATE_LIMIT_ENABLED=false. Each VU creates its own account (test password, throwaway account) –
+// run it against a test database, not a production one.
 import http from 'k6/http'
 import { check, group, sleep } from 'k6'
 import { Trend } from 'k6/metrics'
@@ -36,7 +36,7 @@ export default function () {
   const token = reg.json('accessToken')
 
   let exerciseId
-  group('przeglądanie', () => {
+  group('browsing', () => {
     http.get(`${BASE}/api/muscles`, json(token))
     const list = http.get(`${BASE}/api/exercises?size=24`, json(token))
     exerciseId = list.json('content.0.id')

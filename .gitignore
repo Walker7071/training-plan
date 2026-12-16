@@ -2,7 +2,7 @@
 backend/target/
 frontend/dist/
 frontend/node_modules/
-# env / sekrety
+# env / secrets
 .env
 # IDE
 .idea/
@@ -12,11 +12,11 @@ frontend/node_modules/
 .DS_Store
 Thumbs.db
 
-# wdrożenie i dane lokalne
+# deployment and local data
 deploy/.env.prod
 deploy/.env.staging
 backend/data/
 backend/target/
 
-# lokalne ustawienia narzędzi
+# local tool settings
 .claude/

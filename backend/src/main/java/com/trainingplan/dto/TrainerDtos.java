@@ -9,7 +9,7 @@ import java.time.Instant;
 public final class TrainerDtos {
     private TrainerDtos() {}
 
-    /** „Druga strona” relacji: dla trenera to podopieczny, dla podopiecznego – trener. */
+    /** The "other side" of the relationship: for a trainer it is the client, for a client – the trainer. */
     public record RelationDto(Long id, Long userId, String name, String email, InvitationStatus status, Instant createdAt) {}
 
     public record InviteRequest(@NotBlank @Email String email) {}

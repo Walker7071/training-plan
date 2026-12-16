@@ -8,9 +8,9 @@ import org.springframework.web.servlet.config.annotation.AsyncSupportConfigurer;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
- * Generowanie PDF/DOCX jest kosztowne (CPU, pamięć), dlatego nie blokuje wątków serwletu: kontrolery zwracają
- * {@code Callable}, a praca idzie do ograniczonej puli. Gdy pula i kolejka są pełne, klient dostaje 503 zamiast
- * przeciążać całą aplikację. (Przy wielu instancjach i bardzo dużych plikach kolejny krok to zewnętrzna kolejka zadań.)
+ * Generating PDF/DOCX is expensive (CPU, memory), so it does not block servlet threads: controllers return
+ * a {@code Callable} and the work goes to a bounded pool. When the pool and queue are full the client gets 503 instead of
+ * overloading the whole application. (With many instances and very large files the next step is an external job queue.)
  */
 @Configuration
 public class AsyncConfig {
@@ -19,6 +19,18 @@ public class AsyncConfig {
     ThreadPoolTaskExecutor exportExecutor() {
         ThreadPoolTaskExecutor ex = new ThreadPoolTaskExecutor();
         ex.setThreadNamePrefix("export-");
+        ex.setTaskDecorator(task -> {
+            var ctx = org.springframework.context.i18n.LocaleContextHolder.getLocaleContext();
+            return () -> {
+                var previous = org.springframework.context.i18n.LocaleContextHolder.getLocaleContext();
+                org.springframework.context.i18n.LocaleContextHolder.setLocaleContext(ctx);
+                try {
+                    task.run();
+                } finally {
+                    org.springframework.context.i18n.LocaleContextHolder.setLocaleContext(previous);
+                }
+            };
+        });
         ex.setCorePoolSize(2);
         ex.setMaxPoolSize(4);
         ex.setQueueCapacity(40);

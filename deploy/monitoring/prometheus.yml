@@ -4,13 +4,13 @@ global:
 scrape_configs:
   - job_name: training-plan
     metrics_path: /actuator/prometheus
-    # Gdy ustawisz METRICS_TOKEN w backendzie, odkomentuj:
+    # When you set METRICS_TOKEN in the backend, uncomment:
     # authorization:
-    #   credentials: "<wartość METRICS_TOKEN>"
+    #   credentials: "<value of METRICS_TOKEN>"
     static_configs:
       - targets: ["backend:8080"]
 
-# Przykładowe alerty (po dodaniu Alertmanagera):
-# - 5xx > 2% żądań przez 5 min
-# - p95 opóźnienia > 1 s przez 10 min
-# - hikaricp_connections_pending > 0 przez 2 min  (pula połączeń do bazy się wyczerpuje)
+# Example alerts (after adding Alertmanager):
+# - 5xx > 2% of requests for 5 min
+# - p95 latency > 1 s for 10 min
+# - hikaricp_connections_pending > 0 for 2 min  (the database connection pool is running dry)

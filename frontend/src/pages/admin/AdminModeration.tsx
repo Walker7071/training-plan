@@ -6,6 +6,7 @@ import type { AdminStats, Exercise, Page } from '../../api/types'
 import BodyMap, { BodyLegend, muscleValues } from '../../components/body/BodyMap'
 import { Badge, Button, Card, Empty, ErrorBox, Modal, PageHeader, Spinner, StatTile, Textarea } from '../../components/ui'
 import { CATEGORY, DIFFICULTY, EQUIPMENT } from '../../lib/labels'
+import { t } from '../../i18n'
 
 export default function AdminModeration() {
   const qc = useQueryClient()
@@ -35,29 +36,29 @@ export default function AdminModeration() {
   return (
     <>
       <PageHeader
-        title="Panel administratora"
-        subtitle="Moderacja zgłoszonych ćwiczeń i przegląd systemu"
+        title={t('Admin panel')}
+        subtitle={t('Moderation of submitted exercises and system overview')}
         actions={
           <>
-            <Link to="/exercises"><Button variant="secondary">Zarządzaj bazą ćwiczeń</Button></Link>
-            <Link to="/admin/users"><Button variant="secondary">Użytkownicy</Button></Link>
+            <Link to="/exercises"><Button variant="secondary">{t('Manage exercise library')}</Button></Link>
+            <Link to="/admin/users"><Button variant="secondary">{t('Users')}</Button></Link>
           </>
         }
       />
       {stats.data && (
         <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-6">
-          <StatTile label="Użytkownicy" value={stats.data.users} />
-          <StatTile label="Trenerzy" value={stats.data.trainers} />
-          <StatTile label="Ćwiczenia" value={stats.data.exercises} />
-          <StatTile label="Do akceptacji" value={stats.data.pendingExercises} />
-          <StatTile label="Plany" value={stats.data.plans} />
-          <StatTile label="Treningi" value={stats.data.workouts} />
+          <StatTile label={t('Users')} value={stats.data.users} />
+          <StatTile label={t('Trainers')} value={stats.data.trainers} />
+          <StatTile label={t('Exercises')} value={stats.data.exercises} />
+          <StatTile label={t('Pending')} value={stats.data.pendingExercises} />
+          <StatTile label={t('Plans')} value={stats.data.plans} />
+          <StatTile label={t('Workouts')} value={stats.data.workouts} />
         </div>
       )}
 
-      <h2 className="mb-3 text-lg font-semibold">Ćwiczenia oczekujące na akceptację</h2>
+      <h2 className="mb-3 text-lg font-semibold">{t('Exercises awaiting approval')}</h2>
       {pending.isLoading ? <Spinner /> : !pending.data?.content.length ? (
-        <Empty title="Wszystko zmoderowane" />
+        <Empty title={t('Everything is moderated')} />
       ) : (
         <ul className="grid gap-3 lg:grid-cols-2">
           {pending.data.content.map((ex) => (
@@ -74,14 +75,14 @@ export default function AdminModeration() {
                     <Badge>{CATEGORY[ex.category]}</Badge>
                   </div>
                   <p className="mt-1.5 text-xs text-slate-500">
-                    Główne: {ex.muscles.filter((m) => m.role === 'PRIMARY').map((m) => m.muscleName).join(', ')}
-                    {ex.muscles.some((m) => m.role === 'SECONDARY') && <> · pomocnicze: {ex.muscles.filter((m) => m.role === 'SECONDARY').map((m) => m.muscleName).join(', ')}</>}
+                    {t('Primary:')} {ex.muscles.filter((m) => m.role === 'PRIMARY').map((m) => m.muscleName).join(', ')}
+                    {ex.muscles.some((m) => m.role === 'SECONDARY') && <> {t('· secondary:')} {ex.muscles.filter((m) => m.role === 'SECONDARY').map((m) => m.muscleName).join(', ')}</>}
                   </p>
                   {ex.description && <p className="mt-1 text-sm">{ex.description}</p>}
-                  {ex.createdByName && <p className="mt-1 text-xs text-slate-400">Zgłosił(a): {ex.createdByName}</p>}
+                  {ex.createdByName && <p className="mt-1 text-xs text-slate-400">{t('Submitted by:')} {ex.createdByName}</p>}
                   <div className="mt-3 flex gap-2">
-                    <Button size="sm" onClick={() => approve.mutate(ex.id)} disabled={approve.isPending}>Zatwierdź</Button>
-                    <Button size="sm" variant="secondary" onClick={() => setRejecting(ex)}>Odrzuć</Button>
+                    <Button size="sm" onClick={() => approve.mutate(ex.id)} disabled={approve.isPending}>{t('Approve')}</Button>
+                    <Button size="sm" variant="secondary" onClick={() => setRejecting(ex)}>{t('Decline')}</Button>
                   </div>
                 </div>
               </Card>
@@ -93,7 +94,7 @@ export default function AdminModeration() {
       {approve.isError && <div className="mt-3"><ErrorBox message={errorMessage(approve.error)} /></div>}
 
       {rejecting && (
-        <Modal title={`Odrzuć: ${rejecting.name}`} onClose={() => setRejecting(null)}>
+        <Modal title={t('Decline: {name}', { name: rejecting.name })} onClose={() => setRejecting(null)}>
           <form
             className="space-y-3"
             onSubmit={(e) => {
@@ -101,11 +102,11 @@ export default function AdminModeration() {
               reject.mutate({ id: rejecting.id, reason })
             }}
           >
-            <Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Powód odrzucenia (zobaczy go autor)" maxLength={500} autoFocus />
+            <Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('Rejection reason (the author will see it)')} maxLength={500} autoFocus />
             {reject.isError && <ErrorBox message={errorMessage(reject.error)} />}
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="secondary" onClick={() => setRejecting(null)}>Anuluj</Button>
-              <Button type="submit" variant="danger" disabled={reject.isPending}>Odrzuć ćwiczenie</Button>
+              <Button type="button" variant="secondary" onClick={() => setRejecting(null)}>{t('Cancel')}</Button>
+              <Button type="submit" variant="danger" disabled={reject.isPending}>{t('Decline exercise')}</Button>
             </div>
           </form>
         </Modal>

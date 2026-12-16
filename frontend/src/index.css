@@ -4,9 +4,9 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * System designu „Obsidian & Champagne”.
- * Zamiast ręcznie przepisywać klasy w każdym widoku, nadpisujemy palety `slate` (grafit/kość słoniowa)
- * i `blue` (szampańskie złoto – kolor akcentu) – cały interfejs dziedziczy nową tożsamość.
+ * The "Obsidian & Champagne" design system.
+ * Instead of rewriting classes in every view, we override the `slate` (graphite/ivory) palette
+ * and `blue` (champagne gold – the accent color) – the whole interface inherits the new identity.
  */
 @theme {
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -84,7 +84,7 @@ body {
   font-feature-settings: 'cv11', 'ss01';
   min-height: 100vh;
 }
-/* delikatna poświata tła – nadaje głębi bez rozpraszania */
+/* a soft background glow – adds depth without distracting */
 body::before {
   content: '';
   position: fixed;
@@ -128,7 +128,7 @@ input[type='number']::-webkit-inner-spin-button {
   opacity: 0.35;
 }
 
-/* sylwetka: interakcje na mięśniach */
+/* figure: interactions on muscles */
 svg.body-map g[data-muscle] path {
   transition: fill 0.2s ease, filter 0.2s ease;
 }

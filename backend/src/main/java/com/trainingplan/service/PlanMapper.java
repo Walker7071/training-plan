@@ -25,7 +25,7 @@ public class PlanMapper {
     }
 
     public DayExerciseDto toDto(DayExercise de) {
-        return new DayExerciseDto(de.getId(), de.getExercise().getId(), de.getExercise().getName(), de.getExercise().getVideoUrl(),
+        return new DayExerciseDto(de.getId(), de.getExercise().getId(), de.getExercise().displayName(), de.getExercise().getVideoUrl(),
                 exerciseMapper.muscles(de.getExercise()), de.getPosition(), de.getSets(), de.getRepsMin(), de.getRepsMax(),
                 de.getRestSeconds(), de.getTargetWeight(), de.getTargetRpe(), de.getSupersetGroup(), de.getNotes());
     }

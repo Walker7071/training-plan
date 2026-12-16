@@ -1,8 +1,8 @@
-# Profil produkcyjny (SPRING_PROFILES_ACTIVE=prod[,json]) – dopełnia application.yml.
-# Start z domyślnymi sekretami jest blokowany przez ProductionGuard.
+# Production profile (SPRING_PROFILES_ACTIVE=prod[,json]) – complements application.yml.
+# Starting with default secrets is blocked by ProductionGuard.
 springdoc:
   api-docs:
-    enabled: false          # nie ujawniamy opisu API
+    enabled: false          # do not expose the API description
   swagger-ui:
     enabled: false
 

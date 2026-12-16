@@ -1,10 +1,10 @@
-# Wdrożenie produkcyjne na jednym serwerze (VPS / maszyna wirtualna) z automatycznym HTTPS.
+# Production deployment on a single server (VPS / virtual machine) with automatic HTTPS.
 #
-#   cp deploy/.env.prod.example deploy/.env.prod     # uzupełnij WSZYSTKIE wartości
+#   cp deploy/.env.prod.example deploy/.env.prod     # fill in ALL values
 #   docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env.prod up -d
 #
-# Obrazy backend/frontend są budowane w CI i publikowane do GHCR (patrz .github/workflows/release.yml);
-# ustaw IMAGE_TAG na wersję, którą wdrażasz. Zmienne bez wartości domyślnej są WYMAGANE – compose odmówi startu.
+# The backend/frontend images are built in CI and published to GHCR (see .github/workflows/release.yml);
+# set IMAGE_TAG to the version you deploy. Variables without a default are REQUIRED – compose refuses to start.
 name: training-plan
 
 services:
@@ -22,7 +22,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-    # baza nie jest wystawiona na zewnątrz – tylko sieć wewnętrzna compose
+    # the database is not exposed outside – only the internal compose network
 
   backend:
     image: ${BACKEND_IMAGE:-ghcr.io/OWNER/training-plan-backend}:${IMAGE_TAG:-latest}
@@ -31,7 +31,7 @@ services:
       db:
         condition: service_healthy
     environment:
-      SPRING_PROFILES_ACTIVE: prod,json         # prod = odmowa startu z domyślnymi sekretami; json = logi strukturalne
+      SPRING_PROFILES_ACTIVE: prod,json         # prod = refuse to start with default secrets; json = structured logs
       APP_ENV: ${APP_ENV:-production}
       APP_VERSION: ${IMAGE_TAG:-latest}
       DB_URL: jdbc:postgresql://db:5432/trainingplan
@@ -39,14 +39,14 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET:?ustaw JWT_SECRET (min. 32 losowe znaki)}
       ADMIN_EMAIL: ${ADMIN_EMAIL:?ustaw ADMIN_EMAIL}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ustaw ADMIN_PASSWORD (min. 12 znaków)}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD (min. 12 characters)}
       SEED_DEMO: "false"
       PUBLIC_URL: https://${DOMAIN:?ustaw DOMAIN}
       CORS_ORIGINS: https://${DOMAIN}
-      FORWARD_HEADERS: native                   # prawdziwy IP klienta zza Caddy i nginx (rate limiting, audyt)
+      FORWARD_HEADERS: native                   # real client IP from behind Caddy and nginx (rate limiting, audit)
       REQUIRE_VERIFIED_EMAIL: ${REQUIRE_VERIFIED_EMAIL:-true}
       METRICS_TOKEN: ${METRICS_TOKEN:-}
-      # e-mail (SMTP dowolnego dostawcy: Postmark, SES, Mailgun, Resend…)
+      # e-mail (SMTP of any provider: Postmark, SES, Mailgun, Resend…)
       MAIL_ENABLED: "true"
       MAIL_FROM: ${MAIL_FROM:?ustaw MAIL_FROM}
       SMTP_HOST: ${SMTP_HOST:?ustaw SMTP_HOST}
@@ -55,7 +55,7 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_AUTH: "true"
       SMTP_STARTTLS: "true"
-      # zdjęcia – S3/R2/MinIO (zalecane w produkcji; "local" wymaga wolumenu i nie skaluje się na wiele instancji)
+      # photos – S3/R2/MinIO (recommended in production; "local" needs a volume and does not scale to many instances)
       STORAGE_TYPE: ${STORAGE_TYPE:-local}
       STORAGE_LOCAL_DIR: /data/uploads
       S3_ENDPOINT: ${S3_ENDPOINT:-}
@@ -65,7 +65,7 @@ services:
       S3_SECRET_KEY: ${S3_SECRET_KEY:-}
       S3_PUBLIC_URL: ${S3_PUBLIC_URL:-}
       S3_PATH_STYLE: ${S3_PATH_STYLE:-false}
-      # integracje opcjonalne
+      # optional integrations
       SENTRY_DSN: ${SENTRY_DSN:-}
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
@@ -82,7 +82,7 @@ services:
     depends_on:
       - backend
 
-  # reverse proxy z automatycznym certyfikatem Let's Encrypt; jedyny kontener wystawiony na świat (80/443)
+  # reverse proxy with an automatic Let's Encrypt certificate; the only container exposed to the world (80/443)
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
@@ -100,7 +100,7 @@ services:
       - caddy_data:/data
       - caddy_config:/config
 
-  # codzienny zrzut bazy (pg_dump) z rotacją – patrz deploy/backup/README.md (przywracanie!)
+  # daily database dump (pg_dump) with rotation – see deploy/backup/README.md (restore!)
   backup:
     image: postgres:16-alpine
     restart: unless-stopped
@@ -119,7 +119,7 @@ services:
       - backups:/backups
     entrypoint: ["/bin/sh", "/backup.sh"]
 
-  # monitoring (opcjonalnie): docker compose ... --profile monitoring up -d
+  # monitoring (optional): docker compose ... --profile monitoring up -d
   prometheus:
     profiles: ["monitoring"]
     image: prom/prometheus:latest

@@ -1,15 +1,17 @@
 # 🏋️ Training Plan
 
-Aplikacja full-stack do **układania planów treningowych** z interaktywnym modelem człowieka, dziennikiem treningowym, trybem trenera i panelem administratora.
+🇬🇧 English · 🇵🇱 [Wersja polska](README.pl.md)
+
+A full-stack app for **building workout plans** around an interactive human body model, with a training log, a trainer mode and an admin panel. The UI is **English by default, with Polish one click away** (EN | PL switch in the header).
 
 [![CI](https://github.com/Walker7071/training-plan/actions/workflows/ci.yml/badge.svg)](https://github.com/Walker7071/training-plan/actions/workflows/ci.yml)
 ![Java 21](https://img.shields.io/badge/Java-21-orange) ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3-6DB33F) ![React](https://img.shields.io/badge/React-18-61DAFB) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791) ![License](https://img.shields.io/badge/license-MIT-blue)
 
 **Java 21 · Spring Boot 3 · PostgreSQL · React 18 · TypeScript · Docker**
 
-> Projekt portfolio zbudowany tak, jak buduje się prawdziwy produkt: z modelem bezpieczeństwa, RODO, obserwowalnością, testami, CI/CD i instrukcją wdrożenia. Uczciwa lista tego, co jest zweryfikowane, a co wymaga zewnętrznych kont (SMTP, Stripe, S3…), jest w [docs/PRODUCTION.md](docs/PRODUCTION.md).
+> A portfolio project built the way a real product is built: security model, GDPR, observability, tests, CI/CD and a deployment guide. An honest list of what is verified and what needs external accounts (SMTP, Stripe, S3…) lives in [docs/PRODUCTION.md](docs/PRODUCTION.md).
 
-## ⚡ Szybki start
+## ⚡ Quick start
 
 ```bash
 git clone https://github.com/Walker7071/training-plan.git
@@ -17,81 +19,87 @@ cd training-plan
 docker compose up --build
 ```
 
-Aplikacja: **http://localhost:3000** · zaloguj się kontem demo (tabela w sekcji [Uruchomienie](#-uruchomienie)) albo załóż własne. Wiadomości e-mail (reset hasła, potwierdzenie, zaproszenia) trafiają do lokalnego podglądu Mailpit: http://localhost:8025.
+App: **http://localhost:3000** · sign in with a demo account (see [Running](#-running)) or create your own. E-mails (password reset, verification, invitations) land in the local Mailpit inbox: http://localhost:8025.
 
-## 🧱 Stos technologiczny
+## 🧱 Tech stack
 
-| Warstwa | Technologie |
+| Layer | Technologies |
 |---|---|
 | Backend | Java 21, Spring Boot 3.3, Spring Security (JWT), Spring Data JPA, Flyway, Caffeine, Micrometer, OpenPDF, Apache POI |
 | Frontend | React 18, TypeScript, Vite, Tailwind CSS v4, TanStack Query, React Hook Form + Zod, Recharts, dnd-kit, PWA (Workbox) |
-| Dane | PostgreSQL 16 (migracje Flyway), opcjonalnie S3 / MinIO / Cloudflare R2 na pliki |
-| Jakość | JUnit 5 + testy integracyjne na prawdziwym PostgreSQL, Vitest, k6, GitHub Actions |
-| Ops | Docker Compose, Caddy (HTTPS), Prometheus + Grafana, logi JSON, Sentry (opcjonalnie) |
+| Data | PostgreSQL 16 (Flyway migrations), optional S3 / MinIO / Cloudflare R2 for files |
+| Quality | JUnit 5 + integration tests on a real PostgreSQL, Vitest, k6, GitHub Actions |
+| Ops | Docker Compose, Caddy (HTTPS), Prometheus + Grafana, JSON logs, Sentry (optional) |
 
-![Logowanie](docs/screenshots/login.jpg)
+![Sign in](docs/screenshots/login.jpg)
 
-![Edytor planu](docs/screenshots/plan-editor.jpg)
+![Plan editor](docs/screenshots/plan-editor.jpg)
 
-## ✨ Funkcje
+## ✨ Features
 
-### Model człowieka z podświetlanymi mięśniami
-- Własna sylwetka w **SVG** (przód i tył, 22 grupy mięśniowe) – [`docs/human-body.svg`](docs/human-body.svg), [wersja z przykładowym podświetleniem](docs/human-body-demo.svg).
-- Najechanie / kliknięcie ćwiczenia podświetla mięśnie **główne** i **pomocnicze** (inne kolory).
-- Kliknięcie mięśnia na sylwetce **filtruje bazę ćwiczeń**.
-- **Mapa ciepła objętości** – ta sama sylwetka pokazuje obciążenie mięśni w dniu, w całym planie i w ostatnich 30 dniach treningów.
-- Dodając ćwiczenie do bazy, mięśnie zaznacza się klikając sylwetkę (brak → główny → pomocniczy → brak).
+### A human model with highlighted muscles
+- A custom **SVG** figure (front and back, 22 muscle groups) – [`docs/human-body.svg`](docs/human-body.svg), [version with sample highlighting](docs/human-body-demo.svg).
+- Hovering / selecting an exercise highlights its **primary** and **secondary** muscles (different colors).
+- Clicking a muscle on the figure **filters the exercise library**.
+- **Volume heat map** – the same figure shows muscle load for a day, for the whole plan and for the last 30 days of training.
+- When adding an exercise to the library, muscles are assigned by clicking the figure (none → primary → secondary → none).
 
-![Baza ćwiczeń z podświetleniem mięśni](docs/screenshots/exercises-bodymap.jpg)
+![Exercise library with muscle highlighting](docs/screenshots/exercises-bodymap.jpg)
 
-### Tutoriale do ćwiczeń
-- Przy każdym ćwiczeniu (baza, edytor planu, dziennik) jest przycisk **„Jak wykonać?”**.
-- Admin (lub autor zgłoszenia) może dodać **link do filmu** – film z YouTube odtwarza się w oknie w aplikacji (`youtube-nocookie`), inne adresy otwierają się w nowej karcie.
-- Bez ręcznie dodanego linku przycisk otwiera **wyszukiwanie instruktażu** dla nazwy ćwiczenia. Aplikacja nie podstawia „zgadniętych” filmów.
-- Adres jest walidowany po stronie serwera (tylko `http(s)://`), a odtwarzacz akceptuje wyłącznie domeny YouTube.
+### Exercise tutorials
+- Every exercise (library, plan editor, log) has a **“How to perform?”** button.
+- An admin (or the author of a suggestion) can attach a **video link** – YouTube videos play in an in-app dialog (`youtube-nocookie`), other URLs open in a new tab.
+- Without a link the button opens a **tutorial search** for the exercise name. The app never invents “guessed” videos.
+- The URL is validated on the server (`http(s)://` only) and the player accepts YouTube domains only.
 
-### Plany treningowe
-- Dowolna liczba dni, każdy edytowany osobno (serie, zakres powtórzeń, przerwa, ciężar, RPE, **superserie**, uwagi).
-- Zmiana kolejności dni i ćwiczeń **drag & drop** (`dnd-kit`), duplikowanie dni i planów, gotowe **szablony** (PPL, Full Body, Upper/Lower).
-- **Analiza planu**: wykrywa dysproporcje (pchanie vs ciągnięcie, nogi vs góra, pominięte partie, nadmierna objętość).
-- **Udostępnianie linkiem** (publiczny widok tylko do odczytu + klonowanie do własnych planów).
-- **Eksport do PDF, DOCX i TXT** (z polskimi znakami).
+### Training plans
+- Any number of days, each edited separately (sets, rep range, rest, load, RPE, **supersets**, notes).
+- **Drag & drop** reordering of days and exercises (`dnd-kit`), duplicating days and plans, ready-made **templates** (PPL, Full Body, Upper/Lower).
+- **Plan analysis** flags imbalances (push vs pull, legs vs upper body, missed muscle groups, excessive volume).
+- **Share by link** (read-only public view + cloning into your own plans).
+- **Export to PDF, DOCX and TXT** (including Polish characters; exports follow the UI language).
 
-### Dziennik i postępy
-- Start treningu z dnia planu (serie wstępnie wypełnione **ostatnio użytym ciężarem**), zapis serii, RPE, timer przerw, autozapis.
-- Wykresy: objętość tygodniowa, progresja w ćwiczeniu (szacowane **1RM wg Epleya**), rekordy, seria tygodni z treningiem.
-- Pomiary ciała (waga, tkanka tłuszczowa, obwody) z wykresami.
+### Log and progress
+- Start a workout from a plan day (sets pre-filled with the **last used weight**), per-set saving, RPE, rest timer, autosave.
+- Charts: weekly volume, per-exercise progression (estimated **1RM, Epley**), records, workout streak.
+- Body measurements (weight, body fat, circumferences) with charts.
 
-![Pulpit](docs/screenshots/dashboard.jpg)
+![Dashboard](docs/screenshots/dashboard.jpg)
 
-### Role: użytkownik / trener / administrator
-| Rola | Możliwości |
+### Roles: user / trainer / administrator
+| Role | Capabilities |
 |---|---|
-| **USER** | własne plany, dziennik, pomiary; może *zgłosić* nowe ćwiczenie |
-| **TRAINER** | zaprasza podopiecznych (po akceptacji), układa im plany, widzi ich dziennik, statystyki i pomiary |
-| **ADMIN** | CRUD bazy ćwiczeń, **moderacja zgłoszeń** (zatwierdź / odrzuć z powodem), zarządzanie użytkownikami |
+| **USER** | own plans, log, measurements; can *suggest* a new exercise |
+| **TRAINER** | invites clients (after acceptance), builds plans for them, sees their log, stats and measurements |
+| **ADMIN** | CRUD on the exercise library, **moderation of suggestions** (approve / reject with a reason), user management |
 
-Zgłoszone ćwiczenie ma status `PENDING` i jest widoczne tylko dla autora, dopóki admin go nie zatwierdzi.
+A suggested exercise has status `PENDING` and is visible only to its author until an admin approves it.
 
-**Przepływ trener–podopieczny:** trener zaprasza użytkownika po e-mailu (powiadomienie mailem i push), podopieczny akceptuje zaproszenie, a trener dostaje wgląd w jego plany, dziennik, statystyki i pomiary. Każde takie wejście jest zapisywane w **dzienniku dostępu**, który podopieczny widzi w ustawieniach konta.
+**Trainer–client flow:** the trainer invites a user by e-mail (e-mail + push notification), the client accepts, and the trainer gets access to their plans, log, stats and measurements. Every such access is written to an **access log** that the client can see in their account settings.
 
-Przykładowe eksporty planu: [PDF](docs/sample-plan.pdf) · [DOCX](docs/sample-plan.docx) · [TXT](docs/sample-plan.txt).
+Sample plan exports: [PDF](docs/sample-plan.pdf) · [DOCX](docs/sample-plan.docx) · [TXT](docs/sample-plan.txt).
 
-### Gotowość do pracy na dużą skalę
+### 🌍 Internationalization
+- English is the default everywhere; Polish is switched on with the **EN | PL** button (stored in the browser; for signed-in users also on the account, so e-mails and push notifications arrive in their language).
+- Frontend: a tiny dependency-free i18n layer – the English text *is* the key (`t('Save')`), Polish lives in `frontend/src/i18n/pl.ts`, missing keys fall back to English, plurals follow Polish rules (one / few / many).
+- Backend: the same idea (`I18n.t("…")`, `backend/src/main/resources/i18n/pl.json`), driven by `Accept-Language` for responses and by the stored user locale for e-mails and push. API errors, validation messages, e-mails, plan analysis and PDF/DOCX/TXT exports are all localized.
+- Exercises keep English as the canonical text with optional Polish translations (`name_pl`, `description_pl`, `instructions_pl`); search matches both.
 
-Aplikacja ma wszystko, czego brakuje typowemu projektowi „do CV” przed prawdziwym wdrożeniem. Szczegóły i uczciwa lista ograniczeń: [docs/PRODUCTION.md](docs/PRODUCTION.md).
+### Ready for real-world scale
 
-| Obszar | Co jest zaimplementowane |
+The app has what a typical portfolio project lacks before a real deployment. Details and an honest list of limitations: [docs/PRODUCTION.md](docs/PRODUCTION.md).
+
+| Area | What is implemented |
 |---|---|
-| **Zaufanie / bezpieczeństwo** | reset hasła i potwierdzenie e-mail (jednorazowe tokeny, w bazie tylko skrót SHA-256), blokada konta po 5 nieudanych logowaniach, **rate limiting** (token bucket per IP / użytkownik), wyrównany czas odpowiedzi logowania (brak enumeracji kont), unieważnianie sesji po zmianie hasła, nagłówki bezpieczeństwa (HSTS, nosniff, X-Frame-Options), `ProductionGuard` – profil `prod` **odmawia startu** z domyślnymi sekretami |
-| **RODO** | zgoda na regulamin i politykę prywatności (z datą i wersją), **eksport wszystkich danych (JSON)**, **usunięcie konta** (kaskadowo), **dziennik dostępu**: użytkownik widzi, kiedy trener przeglądał jego dane |
-| **Obserwowalność** | logi JSON z identyfikatorem żądania (`X-Request-Id`), metryki Prometheus (HTTP, JVM, pula połączeń, cache, metryki biznesowe), gotowy dashboard Grafany, opcjonalny Sentry (backend), probes `/actuator/health/{liveness,readiness}` |
-| **Wydajność** | cache Caffeine (mięśnie, katalog ćwiczeń – unieważniany przy zapisie), **eksport PDF/DOCX w osobnej, ograniczonej puli wątków** (przeciążenie = 503, nie awaria całej aplikacji), zapis pojedynczych serii zamiast całej sesji, indeksy pod realne zapytania, testy k6 |
-| **Pliki** | zdjęcia ćwiczeń: abstrakcja `StorageService` – dysk lokalny (dev) lub **S3 / MinIO / Cloudflare R2**; walidacja sygnatury pliku, nie tylko `Content-Type` |
-| **Produkt** | **PWA** (instalacja, powłoka offline, odczyt planów bez sieci, **kolejka offline** zapisu serii z synchronizacją po powrocie sieci), **Web Push** (VAPID), **Stripe** (plan PRO dla trenerów, webhook z weryfikacją podpisu) |
-| **Wdrożenie** | `deploy/docker-compose.prod.yml` (Caddy + automatyczne HTTPS, brak otwartych portów bazy, kopie zapasowe z rotacją), obrazy w GHCR, workflow release/deploy, uruchomienie za reverse proxy |
+| **Trust / security** | password reset and e-mail verification (one-time tokens, only a SHA-256 hash stored), account lock after 5 failed sign-ins, **rate limiting** (token bucket per IP / user), constant-time sign-in (no account enumeration), session revocation after a password change, security headers (HSTS, nosniff, X-Frame-Options), `ProductionGuard` – the `prod` profile **refuses to start** with default secrets |
+| **GDPR** | consent to terms and privacy policy (with date and version), **export of all data (JSON)**, **account deletion** (cascading), **access log**: users see when a trainer viewed their data |
+| **Observability** | JSON logs with a request id (`X-Request-Id`), Prometheus metrics (HTTP, JVM, connection pool, cache, business metrics), a ready-made Grafana dashboard, optional Sentry (backend), `/actuator/health/{liveness,readiness}` probes |
+| **Performance** | Caffeine cache (muscles, exercise catalog – evicted on write), **PDF/DOCX export in a separate bounded thread pool** (overload = 503, not a whole-app outage), per-set saving instead of whole-session saves, indexes for real queries, k6 tests |
+| **Files** | exercise photos behind a `StorageService` abstraction – local disk (dev) or **S3 / MinIO / Cloudflare R2**; file-signature validation, not just `Content-Type` |
+| **Product** | **PWA** (install, offline shell, read plans offline, **offline queue** for sets with sync when back online), **Web Push** (VAPID), **Stripe** (PRO plan for trainers, signature-verified webhook) |
+| **Deployment** | `deploy/docker-compose.prod.yml` (Caddy + automatic HTTPS, no exposed DB port, rotating backups), images in GHCR, release/deploy workflows, reverse-proxy ready |
 
-## 🏗️ Architektura
+## 🏗️ Architecture
 
 ```
 ┌────────────┐   /api (JSON, JWT)   ┌───────────────────┐        ┌────────────┐
@@ -100,29 +108,29 @@ Aplikacja ma wszystko, czego brakuje typowemu projektowi „do CV” przed prawd
 └────────────┘                      └───────────────────┘        └────────────┘
 ```
 
-**Backend** (`backend/`) – pakiety `config · security · domain · repo · dto · service · web`
-- Spring Security + **JWT** (access 15 min) i **rotowane refresh tokeny** przechowywane jako skrót SHA-256.
-- Autoryzacja na dwóch poziomach: ścieżki wg ról (`SecurityConfig`) oraz reguły właścicielstwa w serwisach (`AccessService` – ja sam lub mój aktywny trener). Dostęp do cudzego zasobu zwraca `404`, nie `403` (brak wycieku istnienia).
-- **Flyway** (schemat + dane startowe: 22 mięśnie, 58 ćwiczeń), `ddl-auto=validate`.
-- Wyszukiwanie ćwiczeń przez **JPA Specifications** (filtry + podzapytanie `EXISTS` po mięśniu, bez duplikatów przy paginacji).
-- **Wzorzec Strategy** w eksporcie: `PlanExporter` → `PdfPlanExporter` (OpenPDF), `DocxPlanExporter` (Apache POI), `TxtPlanExporter`. Nowy format = nowy bean.
-- Globalna obsługa błędów (`@RestControllerAdvice`), walidacja Bean Validation, OpenAPI/Swagger.
+**Backend** (`backend/`) – packages `config · security · domain · repo · dto · service · web · i18n`
+- Spring Security + **JWT** (15-min access token) and **rotating refresh tokens** stored as SHA-256 hashes.
+- Authorization on two levels: role-based paths (`SecurityConfig`) and ownership rules in services (`AccessService` – myself or my active trainer). Accessing someone else's resource returns `404`, not `403` (no existence leak).
+- **Flyway** (schema + seed data: 22 muscles, 61 exercises), `ddl-auto=validate`.
+- Exercise search with **JPA Specifications** (filters + an `EXISTS` subquery on muscles, no duplicates when paginating).
+- **Strategy pattern** for exports: `PlanExporter` → `PdfPlanExporter` (OpenPDF), `DocxPlanExporter` (Apache POI), `TxtPlanExporter`. A new format = a new bean.
+- Global error handling (`@RestControllerAdvice`), Bean Validation, OpenAPI/Swagger.
 
 **Frontend** (`frontend/`) – React + TypeScript + Vite
-- TanStack Query (cache/mutacje), React Hook Form + Zod, Tailwind CSS v4, Recharts, dnd-kit, ciemny motyw.
-- Własny system designu „Obsidian & Champagne”: ciemny motyw domyślnie (jasny też dostępny), grafit + szampańskie złoto, nagłówki Fraunces / tekst Inter (fonty hostowane lokalnie), ikony Lucide, w pełni responsywny.
-- Automatyczne odświeżanie tokenu (single-flight interceptor Axios), lazy-loading tras.
-- Komponent `BodyMap` – jedna definicja geometrii prawej połowy ciała, lewa powstaje przez odbicie lustrzane; kody mięśni są wspólnym słownikiem z bazą danych.
+- TanStack Query (cache/mutations), React Hook Form + Zod, Tailwind CSS v4, Recharts, dnd-kit, dark mode.
+- A custom design system, “Obsidian & Champagne”: dark by default (light available), graphite + champagne gold, Fraunces headings / Inter text (self-hosted fonts), Lucide icons, fully responsive.
+- Automatic token refresh (single-flight Axios interceptor), lazy-loaded routes.
+- The `BodyMap` component – one definition of the right half of the body geometry, the left half is mirrored; muscle codes are a shared vocabulary with the database.
 
-### Model danych
+### Data model
 
 ```mermaid
 erDiagram
     USERS ||--o{ TRAINING_PLANS : owns
-    USERS ||--o{ TRAINER_CLIENTS : "trener / podopieczny"
+    USERS ||--o{ TRAINER_CLIENTS : "trainer / client"
     USERS ||--o{ WORKOUT_SESSIONS : logs
     USERS ||--o{ BODY_MEASUREMENTS : has
-    USERS ||--o{ EXERCISES : "zgłasza"
+    USERS ||--o{ EXERCISES : suggests
     TRAINING_PLANS ||--o{ TRAINING_DAYS : has
     TRAINING_DAYS ||--o{ DAY_EXERCISES : has
     EXERCISES ||--o{ DAY_EXERCISES : used_in
@@ -130,78 +138,78 @@ erDiagram
     MUSCLES ||--o{ EXERCISE_MUSCLES : worked_by
     WORKOUT_SESSIONS ||--o{ WORKOUT_SETS : contains
     EXERCISES ||--o{ WORKOUT_SETS : performed
-    TRAINING_PLANS ||--o{ WORKOUT_SESSIONS : "z planu"
+    TRAINING_PLANS ||--o{ WORKOUT_SESSIONS : "from plan"
 ```
 
-## 🚀 Uruchomienie
+## 🚀 Running
 
-### Docker (najprościej)
+### Docker (easiest)
 ```bash
 docker compose up --build
 ```
-- Aplikacja: http://localhost:3000
+- App: http://localhost:3000
 - Swagger UI: http://localhost:8080/swagger-ui.html
-- **Mailpit** (podgląd wszystkich e-maili: reset hasła, weryfikacja, zaproszenia): http://localhost:8025
-- Opcjonalnie: `docker compose --profile storage up` (MinIO/S3, konsola :9001) · `docker compose --profile monitoring up` (Prometheus :9090, Grafana :3001, login `admin`/`admin`)
+- **Mailpit** (inbox for all e-mails: password reset, verification, invitations): http://localhost:8025
+- Optional: `docker compose --profile storage up` (MinIO/S3, console :9001) · `docker compose --profile monitoring up` (Prometheus :9090, Grafana :3001, login `admin`/`admin`)
 
-Konta demo (tworzone, gdy `SEED_DEMO=true`):
+Demo accounts (created when `SEED_DEMO=true`):
 
-| Rola | E-mail | Hasło |
+| Role | E-mail | Password |
 |---|---|---|
-| Użytkownik | `user@trainingplan.local` | `User1234!` |
-| Trener | `trener@trainingplan.local` | `Trener123!` |
+| User | `user@trainingplan.local` | `User1234!` |
+| Trainer | `trainer@trainingplan.local` | `Trainer123!` |
 | Admin | `admin@trainingplan.local` | `Admin123!` |
 
-> ⚠️ To konfiguracja **deweloperska** (publiczne hasła demo). Wdrożenie produkcyjne: [`deploy/docker-compose.prod.yml`](deploy/docker-compose.prod.yml) i [docs/PRODUCTION.md](docs/PRODUCTION.md) – profil `prod` nie wystartuje z domyślnymi sekretami.
+> ⚠️ This is a **development** setup (public demo passwords). For production see [`deploy/docker-compose.prod.yml`](deploy/docker-compose.prod.yml) and [docs/PRODUCTION.md](docs/PRODUCTION.md) – the `prod` profile will not start with default secrets.
 
-### Tryb deweloperski
+### Development mode
 ```bash
-# 1. baza
-docker compose up -d db          # (dodaj w compose `ports: ["5432:5432"]` dla db, jeśli łączysz się z hosta)
+# 1. database
+docker compose up -d db          # (add `ports: ["5432:5432"]` to db in the compose file if you connect from the host)
 
 # 2. backend (JDK 21, Maven)
 cd backend && mvn spring-boot:run
 
 # 3. frontend (Node 20+)
-cd frontend && npm install && npm run dev      # http://localhost:5173, proxy /api → :8080
+cd frontend && npm install && npm run dev      # http://localhost:5173, /api proxied to :8080
 ```
 
-## 🧪 Testy
+## 🧪 Tests
 ```bash
-cd backend  && mvn verify        # testy jednostkowe + integracyjne (Testcontainers / PostgreSQL)
+cd backend  && mvn verify        # unit + integration tests (Testcontainers / PostgreSQL)
 cd frontend && npm test          # Vitest + Testing Library
 ```
-Testy integracyjne uruchamiają prawdziwy PostgreSQL i przechodzą pełne scenariusze przez HTTP: rejestracja i rotacja tokenów, moderacja ćwiczeń, cykl życia planu, eksport PDF/DOCX/TXT, dziennik + statystyki, przepływ trener–podopieczny wraz z izolacją danych między użytkownikami.
-Gdy Testcontainers nie widzi Dockera, ustaw `TEST_DB_URL` (np. `jdbc:postgresql://localhost:5432/trainingplan`), aby użyć zewnętrznej bazy.
+The integration tests start a real PostgreSQL and run full scenarios over HTTP: registration and token rotation, exercise moderation, plan lifecycle, PDF/DOCX/TXT export, log + statistics, the trainer–client flow with data isolation between users, and English/Polish localization.
+If Testcontainers cannot see Docker, set `TEST_DB_URL` (e.g. `jdbc:postgresql://localhost:5432/trainingplan`) to use an external database.
 
-Dodatkowe scenariusze (31 testów backendu, 20 frontendu): reset hasła i weryfikacja e-mail (jednorazowość tokenów), blokada konta, rate limiting, eksport i usunięcie konta, dziennik dostępu trenera, walidacja uploadu zdjęć (sygnatura pliku), unieważnianie cache, zapis pojedynczych serii, weryfikacja podpisu webhooka Stripe, kolejka offline.
+Additional scenarios (39 backend tests, 28 frontend): password reset and e-mail verification (token one-time use), account lock, rate limiting, account export and deletion, trainer access log, photo-upload validation (file signature), cache eviction, per-set saving, Stripe webhook signature verification, the offline queue, i18n (plural rules, placeholder consistency, localized e-mails/exports/validation).
 
-Testy obciążeniowe: [load-tests/](load-tests/README.md) (k6).
+Load tests: [load-tests/](load-tests/README.md) (k6).
 
-CI: [`.github/workflows/ci.yml`](.github/workflows/ci.yml) – build + testy backendu i frontendu, budowa obrazów, walidacja compose produkcyjnego i test dymny k6. Release: [`release.yml`](.github/workflows/release.yml) (obrazy do GHCR po tagu `v*`), [`deploy.yml`](.github/workflows/deploy.yml) (szablon wdrożenia po SSH).
+CI: [`.github/workflows/ci.yml`](.github/workflows/ci.yml) – backend and frontend build + tests, image builds, production compose validation and a k6 smoke test. Release: [`release.yml`](.github/workflows/release.yml) (images to GHCR on a `v*` tag), [`deploy.yml`](.github/workflows/deploy.yml) (SSH deployment template).
 
-## 🔌 Przegląd API
+## 🔌 API overview
 
-| Obszar | Endpointy |
+| Area | Endpoints |
 |---|---|
 | Auth | `POST /api/auth/{register,login,refresh,logout,verify-email,resend-verification,forgot-password,reset-password,change-password}`, `GET /api/auth/me` |
-| Konto (RODO) | `GET /api/account/export`, `POST /api/account/delete`, `GET /api/account/access-log` |
-| Rozliczenia / push | `GET /api/billing`, `POST /api/billing/{checkout,portal,webhook}`, `POST /api/push/{subscribe,unsubscribe}`, `GET /api/config` |
-| Ćwiczenia | `GET /api/muscles`, `GET/POST /api/exercises`, `PUT/DELETE /api/exercises/{id}` (pole `videoUrl` – tutorial), `PUT/DELETE /api/exercises/{id}/image` (zdjęcie) |
-| Plany | `/api/plans`, `/api/plans/{id}/days`, `…/days-order`, `…/duplicate`, `…/muscle-volume`, `…/export?format=pdf\|docx\|txt`, `…/share`, `/api/templates` |
-| Publiczne | `GET /api/public/plans/{token}`, `…/export` |
-| Dziennik | `/api/workouts` (+ `PUT …/{id}/sets` zapis pojedynczej serii, `POST …/{id}/finish`), `/api/stats/{overview,records,exercises/{id}}`, `/api/measurements` |
-| Trener | `/api/trainer/clients[/{id}/plans\|workouts]`, `/api/relations/*` |
+| Account (GDPR) | `GET /api/account/export`, `POST /api/account/delete`, `GET /api/account/access-log`, `PUT /api/account/locale` |
+| Billing / push | `GET /api/billing`, `POST /api/billing/{checkout,portal,webhook}`, `POST /api/push/{subscribe,unsubscribe}`, `GET /api/config` |
+| Exercises | `GET /api/muscles`, `GET/POST /api/exercises`, `PUT/DELETE /api/exercises/{id}` (`videoUrl` – tutorial), `PUT/DELETE /api/exercises/{id}/image` (photo) |
+| Plans | `/api/plans`, `/api/plans/{id}/days`, `…/days-order`, `…/duplicate`, `…/muscle-volume`, `…/export?format=pdf\|docx\|txt`, `…/share`, `/api/templates` |
+| Public | `GET /api/public/plans/{token}`, `…/export` |
+| Log | `/api/workouts` (+ `PUT …/{id}/sets` single-set save, `POST …/{id}/finish`), `/api/stats/{overview,records,exercises/{id}}`, `/api/measurements` |
+| Trainer | `/api/trainer/clients[/{id}/plans\|workouts]`, `/api/relations/*` |
 | Admin | `/api/admin/{stats,users,exercises/pending}`, `POST …/exercises/{id}/approve\|reject` |
 
-Pełna dokumentacja: Swagger UI.
+Send `Accept-Language: pl` to get Polish messages; anything else returns English. Full documentation: Swagger UI.
 
-## 🧭 Pomysły na rozwój
-- Miniatura sylwetki i zdjęcia ćwiczeń w eksportowanym PDF.
-- Periodyzacja (mezocykle, tydzień deload) z automatyczną progresją obciążeń.
-- i18n PL/EN.
-- Rate limiting współdzielony między instancjami (Redis) i kolejka zadań dla eksportu przy bardzo dużym ruchu (patrz [docs/PRODUCTION.md](docs/PRODUCTION.md)).
-- Rozpoczynanie treningu bez sieci (dziś offline działa zapis serii w już otwartym treningu).
+## 🧭 Ideas for the future
+- Body silhouette thumbnail and exercise photos in the exported PDF.
+- Periodization (mesocycles, deload week) with automatic load progression.
+- More languages (the i18n layer only needs a new dictionary file per side).
+- Rate limiting shared between instances (Redis) and a job queue for exports under very heavy traffic (see [docs/PRODUCTION.md](docs/PRODUCTION.md)).
+- Starting a workout offline (today offline set saving works inside an already opened workout).
 
-## Licencja
+## License
 [MIT](LICENSE)

@@ -29,6 +29,8 @@ import type { Relation } from '../api/types'
 import { ROLE } from '../lib/labels'
 import { useOfflineQueue } from '../lib/offlineQueue'
 import { cx } from './ui'
+import { t } from '../i18n'
+import LanguageSwitcher from '../i18n/LanguageSwitcher'
 
 interface NavItem {
   to: string
@@ -50,7 +52,7 @@ function useTheme() {
   return { dark, toggle: () => setDark((d) => !d) }
 }
 
-/** Znak firmowy: sztanga w złotym medalionie. */
+/** Brand mark: a barbell in a gold medallion. */
 export function LogoMark({ size = 36 }: { size?: number }) {
   return (
     <span
@@ -97,37 +99,37 @@ export default function Layout() {
 
   const groups: NavGroup[] = [
     {
-      title: 'Trening',
+      title: t('Training'),
       items: [
-        { to: '/', icon: LayoutDashboard, label: 'Pulpit' },
-        { to: '/plans', icon: ClipboardList, label: 'Moje plany' },
-        { to: '/exercises', icon: Dumbbell, label: 'Ćwiczenia' },
-        { to: '/workouts', icon: NotebookPen, label: 'Dziennik' },
+        { to: '/', icon: LayoutDashboard, label: t('Dashboard') },
+        { to: '/plans', icon: ClipboardList, label: t('My plans') },
+        { to: '/exercises', icon: Dumbbell, label: t('Exercises') },
+        { to: '/workouts', icon: NotebookPen, label: t('Log') },
       ],
     },
     {
-      title: 'Postępy',
+      title: t('Progress'),
       items: [
-        { to: '/progress', icon: TrendingUp, label: 'Postępy' },
-        { to: '/measurements', icon: Ruler, label: 'Pomiary' },
-        { to: '/my-trainer', icon: HeartHandshake, label: 'Mój trener', badge: invitations.data?.length },
+        { to: '/progress', icon: TrendingUp, label: t('Progress') },
+        { to: '/measurements', icon: Ruler, label: t('Measurements') },
+        { to: '/my-trainer', icon: HeartHandshake, label: t('My trainer'), badge: invitations.data?.length },
       ],
     },
   ]
   if (hasRole('TRAINER', 'ADMIN'))
     groups.push({
-      title: 'Trener',
+      title: t('Trainer'),
       items: [
-        { to: '/trainer', icon: GraduationCap, label: 'Podopieczni' },
-        { to: '/billing', icon: CreditCard, label: 'Plan i rozliczenia' },
+        { to: '/trainer', icon: GraduationCap, label: t('Clients') },
+        { to: '/billing', icon: CreditCard, label: t('Plan & billing') },
       ],
     })
   if (hasRole('ADMIN'))
     groups.push({
-      title: 'Administracja',
+      title: t('Administration'),
       items: [
-        { to: '/admin', icon: ShieldCheck, label: 'Moderacja' },
-        { to: '/admin/users', icon: Users, label: 'Użytkownicy' },
+        { to: '/admin', icon: ShieldCheck, label: t('Moderation') },
+        { to: '/admin/users', icon: Users, label: t('Users') },
       ],
     })
 
@@ -176,7 +178,7 @@ export default function Layout() {
         <div className="truncate text-sm font-medium">{user?.displayName}</div>
         <div className="text-xs text-slate-500">{user && ROLE[user.role]}</div>
       </div>
-      <NavLink to="/settings" className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-slate-900/5 hover:text-slate-900 dark:hover:bg-white/10 dark:hover:text-white" aria-label="Konto i prywatność" title="Konto i prywatność">
+      <NavLink to="/settings" className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-slate-900/5 hover:text-slate-900 dark:hover:bg-white/10 dark:hover:text-white" aria-label={t('Account & privacy')} title={t('Account & privacy')}>
         <SettingsIcon className="h-4 w-4" />
       </NavLink>
       <button
@@ -185,8 +187,8 @@ export default function Layout() {
           navigate('/login')
         }}
         className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-slate-900/5 hover:text-slate-900 dark:hover:bg-white/10 dark:hover:text-white"
-        aria-label="Wyloguj"
-        title="Wyloguj"
+        aria-label={t('Sign out')}
+        title={t('Sign out')}
       >
         <LogOut className="h-4 w-4" />
       </button>
@@ -208,7 +210,7 @@ export default function Layout() {
           <aside className="flex h-full w-72 flex-col overflow-y-auto border-r border-white/10 bg-slate-50 dark:bg-slate-950" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-6 pb-6 pt-6">
               <Wordmark />
-              <button onClick={() => setOpen(false)} aria-label="Zamknij menu" className="rounded-lg p-2 text-slate-500">
+              <button onClick={() => setOpen(false)} aria-label={t('Close menu')} className="rounded-lg p-2 text-slate-500">
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -226,27 +228,30 @@ export default function Layout() {
           <div className="flex items-center gap-2 lg:hidden">
             <LogoMark size={28} />
           </div>
+          <div className="flex items-center gap-1">
+          <LanguageSwitcher />
           <button
             onClick={theme.toggle}
             className="rounded-xl p-2.5 text-slate-500 transition-colors hover:bg-slate-900/5 hover:text-slate-900 dark:hover:bg-white/10 dark:hover:text-white"
-            aria-label={theme.dark ? 'Włącz jasny motyw' : 'Włącz ciemny motyw'}
-            title="Motyw"
+            aria-label={theme.dark ? t('Switch to light theme') : t('Switch to dark theme')}
+            title={t('Theme')}
           >
             {theme.dark ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
           </button>
+          </div>
         </header>
         {(!queue.online || queue.count > 0) && (
           <div role="status" className="flex items-center gap-2 border-b border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs text-amber-800 dark:text-amber-200 sm:px-8">
             <WifiOff className="h-4 w-4" />
             {queue.online
-              ? `Synchronizacja: ${queue.count} zapisanych lokalnie zmian jest wysyłanych na serwer…`
-              : `Brak połączenia – działasz offline.${queue.count ? ` ${queue.count} zmian czeka na wysłanie.` : ' Zapisane serie treningu zsynchronizują się po powrocie sieci.'}`}
+              ? t('Syncing: {count} locally saved changes are being sent to the server…', { count: queue.count })
+              : t('You are offline.') + (queue.count ? ' ' + t('{count} change is waiting to be sent.|{count} changes are waiting to be sent.', { count: queue.count }) : t(' Saved workout sets will sync when you are back online.'))}
           </div>
         )}
         {user && user.emailVerified === false && location.pathname !== '/settings' && (
           <NavLink to="/settings" className="flex items-center gap-2 border-b border-blue-500/20 bg-blue-500/[0.07] px-4 py-2 text-xs text-slate-700 hover:bg-blue-500/10 dark:text-slate-200 sm:px-8">
             <MailWarning className="h-4 w-4 text-blue-500" />
-            Potwierdź adres e-mail – wysłaliśmy link aktywacyjny. Kliknij, aby wysłać go ponownie.
+            {t('Confirm your e-mail address – we sent you an activation link. Click to send it again.')}
           </NavLink>
         )}
         <main className="mx-auto max-w-[1400px] px-4 py-8 sm:px-8 sm:py-10">

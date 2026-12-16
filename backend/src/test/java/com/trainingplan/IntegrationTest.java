@@ -15,15 +15,15 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Bazowa klasa testów integracyjnych: prawdziwy PostgreSQL + prawdziwe JWT.
- * Domyślnie baza startuje w Testcontainers (CI, lokalny Docker). Gdy ustawiono TEST_DB_URL,
- * używana jest wskazana, zewnętrzna baza (przydatne, gdy Testcontainers nie widzi Dockera).
+ * Base class of the integration tests: a real PostgreSQL + real JWT.
+ * By default the database starts in Testcontainers (CI, local Docker). When TEST_DB_URL is set,
+ * that external database is used (handy when Testcontainers cannot see Docker).
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @TestPropertySource(properties = {
-        "app.rate-limit.enabled=false", // limity mają osobny test; tu setki żądań z jednego IP
+        "app.rate-limit.enabled=false", // limits have their own test; here hundreds of requests come from one IP
         "app.storage.local-dir=target/test-uploads",
-        "management.prometheus.metrics.export.enabled=true" // w testach Spring domyślnie wyłącza eksport metryk
+        "management.prometheus.metrics.export.enabled=true" // Spring disables metrics export in tests by default
 })
 public abstract class IntegrationTest {
     private static PostgreSQLContainer<?> postgres;

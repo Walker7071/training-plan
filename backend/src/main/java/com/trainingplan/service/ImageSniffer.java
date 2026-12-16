@@ -1,6 +1,6 @@
 package com.trainingplan.service;
 
-/** Sprawdza sygnaturę pliku (magic bytes), żeby nie ufać samemu nagłówkowi Content-Type. */
+/** Checks the file signature (magic bytes) so that the Content-Type header alone is not trusted. */
 final class ImageSniffer {
     private ImageSniffer() {}
 

@@ -11,21 +11,21 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Cache katalogu ćwiczeń, zapis pojedynczych serii i asynchroniczny eksport. */
+/** Exercise catalog cache, per-set saving and asynchronous export. */
 class PerformanceIntegrationTest extends IntegrationTest {
 
     @Test
     void catalogCacheIsInvalidatedOnWrite() {
         Session admin = admin();
         String name = "CacheTest" + UUID.randomUUID().toString().substring(0, 8);
-        String q = "/api/exercises?q=" + name; // bez spacji: TestRestTemplate podwójnie koduje %20
+        String q = "/api/exercises?q=" + name; // no spaces: TestRestTemplate double-encodes %20
         assertThat(call(HttpMethod.GET, q, admin.token(), null).getBody().get("totalElements").asInt()).isZero();
-        // powtórzone (trafia w cache) wciąż zero
+        // repeated (served from cache) still zero
         assertThat(call(HttpMethod.GET, q, admin.token(), null).getBody().get("totalElements").asInt()).isZero();
 
         call(HttpMethod.POST, "/api/exercises", admin.token(), Map.of("name", name, "equipment", "DUMBBELL", "difficulty", "BEGINNER",
                 "category", "STRENGTH", "muscles", List.of(Map.of("muscleCode", "biceps", "role", "PRIMARY"))));
-        // po zapisie cache został wyczyszczony, więc nowe ćwiczenie jest od razu widoczne
+        // after the write the cache was cleared, so the new exercise is visible immediately
         assertThat(call(HttpMethod.GET, q, admin.token(), null).getBody().get("totalElements").asInt()).isEqualTo(1);
     }
 
@@ -49,7 +49,7 @@ class PerformanceIntegrationTest extends IntegrationTest {
         assertThat(saved.getStatusCode()).isEqualTo(HttpStatus.OK);
         long setId = saved.getBody().get("id").asLong();
 
-        // ta sama seria ponownie = aktualizacja, nie duplikat
+        // the same set again = an update, not a duplicate
         var again = call(HttpMethod.PUT, "/api/workouts/" + workoutId + "/sets", s.token(),
                 Map.<String, Object>of("exerciseId", exerciseId, "exercisePosition", 0, "setNumber", 1, "reps", 10, "weight", 62.5, "completed", true));
         assertThat(again.getBody().get("id").asLong()).isEqualTo(setId);
@@ -58,11 +58,11 @@ class PerformanceIntegrationTest extends IntegrationTest {
         assertThat(workout.get("sets")).hasSize(1);
         assertThat(workout.get("sets").get(0).get("reps").asInt()).isEqualTo(10);
 
-        // cudza sesja – 404
+        // someone else's session – 404
         assertThat(call(HttpMethod.PUT, "/api/workouts/" + workoutId + "/sets", register(false).token(), set).getStatusCode())
                 .isEqualTo(HttpStatus.NOT_FOUND);
 
-        var finished = call(HttpMethod.POST, "/api/workouts/" + workoutId + "/finish", s.token(), Map.of("notes", "Dobrze poszło"));
+        var finished = call(HttpMethod.POST, "/api/workouts/" + workoutId + "/finish", s.token(), Map.of("notes", "Went well"));
         assertThat(finished.getBody().has("finishedAt")).isTrue();
         assertThat(finished.getBody().get("totalVolume").asDouble()).isEqualTo(625.0);
     }

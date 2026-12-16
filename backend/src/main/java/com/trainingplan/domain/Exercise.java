@@ -19,8 +19,23 @@ public class Exercise {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Default (English) text. */
     @Column(nullable = false)
     private String name;
+
+    /** Name in the language of the current request (falls back to the default text). */
+    public String displayName() {
+        return com.trainingplan.i18n.I18n.pick(name, namePl);
+    }
+
+    @Column(name = "name_pl")
+    private String namePl;
+
+    @Column(name = "description_pl", columnDefinition = "text")
+    private String descriptionPl;
+
+    @Column(name = "instructions_pl", columnDefinition = "text")
+    private String instructionsPl;
 
     @Column(columnDefinition = "text")
     private String description;

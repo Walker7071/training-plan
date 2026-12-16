@@ -1,4 +1,5 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios'
+import { getLang, t } from '../i18n'
 import type { AuthResponse } from './types'
 
 const ACCESS = 'tp.access'
@@ -20,8 +21,10 @@ export const tokens = {
 export const api = axios.create({ baseURL: '/api' })
 
 api.interceptors.request.use((cfg) => {
-  const t = tokens.access()
-  if (t) cfg.headers.Authorization = `Bearer ${t}`
+  const token = tokens.access()
+  if (token) cfg.headers.Authorization = `Bearer ${token}`
+  // the backend localizes messages, e-mails and exports by this header
+  cfg.headers['Accept-Language'] = getLang()
   return cfg
 })
 
@@ -30,7 +33,7 @@ let refreshing: Promise<string> | null = null
 async function refreshAccessToken(): Promise<string> {
   const refreshToken = tokens.refresh()
   if (!refreshToken) throw new Error('no refresh token')
-  // osobny klient bez interceptorów, aby uniknąć pętli
+  // a separate client without interceptors, to avoid a loop
   const { data } = await axios.post<AuthResponse>('/api/auth/refresh', { refreshToken })
   tokens.set(data.accessToken, data.refreshToken)
   return data.accessToken
@@ -40,7 +43,7 @@ api.interceptors.response.use(
   (r) => r,
   async (error: AxiosError) => {
     const original = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined
-    // odświeżania tokenu nie próbujemy tylko dla wywołań, które same są częścią logowania/wylogowania (reszta, w tym /auth/me, tak)
+    // token refresh is skipped only for calls that are themselves part of sign-in/sign-out (the rest, including /auth/me, are retried)
     const isCredentialCall = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/logout', '/auth/forgot-password', '/auth/reset-password', '/auth/verify-email'].some((p) => original?.url?.startsWith(p))
     if (error.response?.status === 401 && original && !original._retry && !isCredentialCall && tokens.refresh()) {
       original._retry = true
@@ -50,7 +53,7 @@ api.interceptors.response.use(
         original.headers.Authorization = `Bearer ${token}`
         return api(original)
       } catch (refreshError) {
-        // sesja kończy się tylko wtedy, gdy serwer faktycznie odrzucił token; brak sieci nie wylogowuje
+        // the session ends only when the server actually rejected the token; being offline does not sign out
         if (axios.isAxiosError(refreshError) && refreshError.response) {
           tokens.clear()
           window.dispatchEvent(new Event('tp:logout'))
@@ -66,7 +69,7 @@ export interface ApiErrorBody {
   errors?: Record<string, string>
 }
 
-/** Czytelny komunikat błędu z odpowiedzi API. */
+/** A readable error message from an API response. */
 export function errorMessage(e: unknown): string {
   if (axios.isAxiosError(e)) {
     const body = e.response?.data as ApiErrorBody | undefined
@@ -75,17 +78,17 @@ export function errorMessage(e: unknown): string {
       if (first) return first
     }
     if (body?.message) return body.message
-    if (!e.response) return 'Brak połączenia z serwerem'
+    if (!e.response) return t('Cannot reach the server')
   }
-  return 'Coś poszło nie tak'
+  return t('Something went wrong')
 }
 
-/** Pobiera plik z API i zapisuje go w przeglądarce. */
+/** Downloads a file from the API and saves it in the browser. */
 export async function downloadFile(url: string, authenticated = true): Promise<void> {
   const client = authenticated ? api : axios.create({ baseURL: '/api' })
   const res = await client.get<Blob>(url, { responseType: 'blob' })
   const dispo = res.headers['content-disposition'] as string | undefined
-  let name = 'plan-treningowy'
+  let name = 'training-plan'
   const m = dispo?.match(/filename\*=UTF-8''([^;]+)/i) ?? dispo?.match(/filename="?([^";]+)"?/i)
   if (m) name = decodeURIComponent(m[1])
   const href = URL.createObjectURL(res.data)

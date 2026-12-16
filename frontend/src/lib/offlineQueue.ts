@@ -2,7 +2,7 @@ import axios from 'axios'
 import { useEffect, useState } from 'react'
 import { api } from '../api/client'
 
-/** Seria zapisana lokalnie, gdy nie było sieci – wysyłana po jej powrocie. */
+/** A set saved locally when there was no network – sent once it is back. */
 export interface QueuedSet {
   workoutId: number
   body: {
@@ -35,10 +35,10 @@ function write(items: QueuedSet[]) {
 const sameSet = (a: QueuedSet, b: QueuedSet) =>
   a.workoutId === b.workoutId && a.body.exerciseId === b.body.exerciseId && a.body.exercisePosition === b.body.exercisePosition && a.body.setNumber === b.body.setNumber
 
-/** Błąd „bez odpowiedzi serwera” = brak sieci (a nie np. walidacja 400). */
+/** An error "without a server response" = no network (as opposed to e.g. a 400 validation error). */
 export const isNetworkError = (e: unknown) => axios.isAxiosError(e) && !e.response
 
-/** Dodaje serię do kolejki; nowszy zapis tej samej serii zastępuje starszy. */
+/** Adds a set to the queue; a newer write of the same set replaces the older one. */
 export function enqueueSet(item: QueuedSet) {
   write([...read().filter((q) => !sameSet(q, item)), item])
 }
@@ -47,7 +47,7 @@ export const pendingCount = () => read().length
 
 let flushing = false
 
-/** Wysyła zaległe serie po kolei. Zatrzymuje się przy braku sieci; odrzucone przez serwer (4xx) porzuca. */
+/** Sends the pending sets one by one. Stops when offline; drops those rejected by the server (4xx). */
 export async function flushQueue(): Promise<void> {
   if (flushing) return
   flushing = true
@@ -57,9 +57,9 @@ export async function flushQueue(): Promise<void> {
         await api.put(`/workouts/${item.workoutId}/sets`, item.body)
       } catch (e) {
         if (isNetworkError(e)) return
-        // odrzucone przez serwer (np. trening usunięty) – porzucamy, by nie blokować reszty kolejki
+        // rejected by the server (e.g. the workout was deleted) – drop it so as not to block the rest of the queue
       }
-      // usuwamy tylko, jeśli w trakcie wysyłki nie zapisano nowszej wersji tej serii
+      // remove only if no newer version of this set was saved while sending
       const current = read()
       const latest = current.find((q) => sameSet(q, item))
       if (latest && JSON.stringify(latest.body) === JSON.stringify(item.body)) write(current.filter((q) => !sameSet(q, item)))
@@ -69,7 +69,7 @@ export async function flushQueue(): Promise<void> {
   }
 }
 
-/** Liczba zmian oczekujących na synchronizację + automatyczna wysyłka po powrocie sieci. */
+/** Number of changes waiting for sync + automatic sending once the network is back. */
 export function useOfflineQueue() {
   const [count, setCount] = useState(pendingCount())
   const [online, setOnline] = useState(navigator.onLine)

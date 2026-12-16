@@ -11,10 +11,10 @@ public final class AuthDtos {
 
     public record RegisterRequest(
             @NotBlank @Email String email,
-            @NotBlank @Size(min = 8, max = 72, message = "Hasło musi mieć 8–72 znaków") String password,
+            @NotBlank @Size(min = 8, max = 72, message = "Password must be 8–72 characters") String password,
             @NotBlank @Size(max = 100) String displayName,
             boolean trainer,
-            @AssertTrue(message = "Wymagana akceptacja regulaminu i polityki prywatności") boolean acceptTerms) {}
+            @AssertTrue(message = "You must accept the terms and the privacy policy") boolean acceptTerms) {}
 
     public record LoginRequest(@NotBlank String email, @NotBlank String password) {}
 
@@ -25,10 +25,10 @@ public final class AuthDtos {
     public record EmailRequest(@NotBlank @Email String email) {}
 
     public record ResetPasswordRequest(@NotBlank String token,
-                                       @NotBlank @Size(min = 8, max = 72, message = "Hasło musi mieć 8–72 znaków") String password) {}
+                                       @NotBlank @Size(min = 8, max = 72, message = "Password must be 8–72 characters") String password) {}
 
     public record ChangePasswordRequest(@NotBlank String currentPassword,
-                                        @NotBlank @Size(min = 8, max = 72, message = "Hasło musi mieć 8–72 znaków") String newPassword) {}
+                                        @NotBlank @Size(min = 8, max = 72, message = "Password must be 8–72 characters") String newPassword) {}
 
     public record UserDto(Long id, String email, String displayName, Role role, boolean enabled, boolean emailVerified) {}
 

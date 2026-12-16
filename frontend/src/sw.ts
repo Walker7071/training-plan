@@ -7,15 +7,15 @@ import { CacheableResponsePlugin } from 'workbox-cacheable-response'
 
 declare const self: ServiceWorkerGlobalScope
 
-// powłoka aplikacji (JS/CSS/fonty/ikony) – wersjonowana przez build
+// app shell (JS/CSS/fonts/icons) – versioned by the build
 precacheAndRoute(self.__WB_MANIFEST)
 cleanupOutdatedCaches()
 
-// nawigacje SPA: offline zawsze dostają index.html (poza API i plikami)
+// SPA navigations: offline they always get index.html (except API and files)
 registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html'), { denylist: [/^\/api\//, /^\/actuator\//] }))
 
-// Dane do odczytu offline (plan na siłowni bez zasięgu): najpierw sieć (3 s), a gdy jej brak – ostatnia odpowiedź.
-// Pamięć podręczna jest czyszczona przy wylogowaniu (AuthContext), bo zawiera dane prywatne.
+// Data for offline reading (a plan at the gym without signal): network first (3 s), and when it is unavailable – the last response.
+// The cache is cleared on sign-out (AuthContext), because it holds private data.
 const READABLE = /^\/api\/(muscles|exercises|plans|workouts|templates|stats|measurements|relations)(\/|\?|$)/
 registerRoute(
   ({ url, request }) => request.method === 'GET' && url.origin === self.location.origin && READABLE.test(url.pathname + url.search),
@@ -26,7 +26,7 @@ registerRoute(
   }),
 )
 
-// zdjęcia ćwiczeń (nazwy zawierają UUID, więc są niezmienne)
+// exercise photos (names contain a UUID, so they are immutable)
 registerRoute(
   ({ url }) => url.pathname.startsWith('/api/public/files/'),
   new StaleWhileRevalidate({

@@ -1,5 +1,6 @@
 package com.trainingplan.service;
 
+import com.trainingplan.i18n.I18n;
 import com.trainingplan.dto.PlanDtos.PlanDto;
 import com.trainingplan.security.AuthUser;
 import com.trainingplan.service.export.PlanExporter;
@@ -42,14 +43,14 @@ public class ExportService {
     private ExportedFile export(PlanDto plan, String format) {
         PlanExporter exporter = exporters.get(format == null ? "" : format.toLowerCase());
         if (exporter == null) {
-            throw ApiException.badRequest("Nieobsługiwany format: " + format + ". Dostępne: " + String.join(", ", exporters.keySet()));
+            throw ApiException.badRequest(I18n.t("Unsupported format: %s. Available: %s", format, String.join(", ", exporters.keySet())));
         }
         Timer.Sample sample = Timer.start(metrics);
         try {
             return new ExportedFile(exporter.export(plan), exporter.contentType(),
                     com.trainingplan.service.export.PlanFormat.safeFileName(plan.name()) + "." + exporter.format());
         } catch (Exception e) {
-            throw new IllegalStateException("Eksport nie powiódł się", e);
+            throw new IllegalStateException("Export failed", e);
         } finally {
             sample.stop(metrics.timer("tp_export_seconds", "format", exporter.format()));
         }

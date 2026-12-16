@@ -10,7 +10,7 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
-/** Tworzy konto administratora (oraz opcjonalnie konta demo) przy pierwszym uruchomieniu. */
+/** Creates the administrator account (and optionally demo accounts) on first start. */
 @Component
 @RequiredArgsConstructor
 @Slf4j
@@ -24,8 +24,8 @@ public class BootstrapData implements ApplicationRunner {
         var b = props.bootstrap();
         create(b.adminEmail(), b.adminPassword(), "Administrator", Role.ADMIN);
         if (b.seedDemo()) {
-            create("trener@trainingplan.local", "Trener123!", "Trener Tomek", Role.TRAINER);
-            create("user@trainingplan.local", "User1234!", "Ania Kowalska", Role.USER);
+            create("trainer@trainingplan.local", "Trainer123!", "Coach Tom", Role.TRAINER);
+            create("user@trainingplan.local", "User1234!", "Anna Smith", Role.USER);
         }
     }
 
@@ -40,6 +40,6 @@ public class BootstrapData implements ApplicationRunner {
         u.setPrivacyAcceptedAt(java.time.Instant.now());
         u.setPrivacyVersion(props.privacyVersion());
         users.save(u);
-        log.info("Utworzono konto {} ({})", email, role);
+        log.info("Created account {} ({})", email, role);
     }
 }

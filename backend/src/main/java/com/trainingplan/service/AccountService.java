@@ -1,5 +1,6 @@
 package com.trainingplan.service;
 
+import com.trainingplan.i18n.I18n;
 import com.trainingplan.config.AppProperties;
 import com.trainingplan.domain.*;
 import com.trainingplan.dto.AccountDtos.*;
@@ -19,7 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Prawa osoby, której dane dotyczą (RODO): dostęp do danych (art. 15/20), usunięcie (art. 17) i wgląd w dziennik dostępu. */
+/** Data-subject rights (GDPR): access to data (art. 15/20), erasure (art. 17) and a view of the access log. */
 @Service
 @RequiredArgsConstructor
 public class AccountService {
@@ -35,10 +36,16 @@ public class AccountService {
     private final AuditService audit;
     private final AppProperties props;
 
-    /** Pełny eksport danych użytkownika w formacie JSON (nadającym się do przeniesienia). */
+    @Transactional
+    public void setLocale(AuthUser me, String locale) {
+        User u = users.findById(me.id()).orElseThrow(() -> ApiException.notFound("User"));
+        u.setLocale(com.trainingplan.i18n.I18n.normalize(locale));
+    }
+
+    /** Full export of a user's data as JSON (portable). */
     @Transactional(readOnly = true)
     public Map<String, Object> exportData(AuthUser me) {
-        User u = users.findById(me.id()).orElseThrow(() -> ApiException.notFound("Użytkownik"));
+        User u = users.findById(me.id()).orElseThrow(() -> ApiException.notFound("User"));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("exportedAt", Instant.now());
         out.put("format", "training-plan-export/v1");
@@ -65,19 +72,19 @@ public class AccountService {
     }
 
     /**
-     * Trwale usuwa konto razem z planami, treningami, pomiarami i relacjami (kaskada w bazie).
-     * Ćwiczenia dodane przez użytkownika pozostają w katalogu jako anonimowe (autor = null).
+     * Permanently deletes the account together with plans, workouts, measurements and relationships (database cascade).
+     * Exercises added by the user stay in the catalog as anonymous (author = null).
      */
     @Transactional
     public void deleteAccount(AuthUser me, String password) {
-        User u = users.findById(me.id()).orElseThrow(() -> ApiException.notFound("Użytkownik"));
-        if (!encoder.matches(password, u.getPasswordHash())) throw ApiException.badRequest("Nieprawidłowe hasło");
+        User u = users.findById(me.id()).orElseThrow(() -> ApiException.notFound("User"));
+        if (!encoder.matches(password, u.getPasswordHash())) throw ApiException.badRequest(I18n.t("Incorrect password"));
         if (u.getRole() == Role.ADMIN && users.countByRole(Role.ADMIN) <= 1) {
-            throw ApiException.conflict("Nie można usunąć jedynego administratora");
+            throw ApiException.conflict(I18n.t("The only administrator cannot be deleted"));
         }
         users.delete(u);
         users.flush();
-        org.slf4j.LoggerFactory.getLogger(AccountService.class).info("Usunięto konto użytkownika id={}", me.id());
+        org.slf4j.LoggerFactory.getLogger(AccountService.class).info("Deleted user account id={}", me.id());
     }
 
     @Transactional(readOnly = true)

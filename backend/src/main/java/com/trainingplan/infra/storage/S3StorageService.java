@@ -14,7 +14,7 @@ import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
 import java.net.URI;
 
-/** Magazyn zgodny z S3 (AWS S3, MinIO, Cloudflare R2). Obiekty są publiczne do odczytu przez bucket/CDN. */
+/** S3-compatible storage (AWS S3, MinIO, Cloudflare R2). Objects are publicly readable through the bucket/CDN. */
 @Service
 @ConditionalOnProperty(name = "app.storage.type", havingValue = "s3")
 public class S3StorageService implements StorageService {

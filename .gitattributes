@@ -1,4 +1,4 @@
-# Jednolite końce linii (LF) – skrypty .sh muszą działać w kontenerach Linux
+# Uniform line endings (LF) – .sh scripts must work in Linux containers
 * text=auto eol=lf
 *.png binary
 *.jpg binary

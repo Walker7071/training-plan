@@ -9,7 +9,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Przechowuje pliki na dysku serwera; serwowane przez {@code /api/public/files/**}. Tylko do rozwoju i małych wdrożeń. */
+/** Stores files on the server disk; served via {@code /api/public/files/**}. For development and small deployments only. */
 @Service
 @ConditionalOnProperty(name = "app.storage.type", havingValue = "local", matchIfMissing = true)
 public class LocalStorageService implements StorageService {
@@ -48,10 +48,10 @@ public class LocalStorageService implements StorageService {
         return Files.readAllBytes(resolve(key));
     }
 
-    /** Chroni przed ucieczką poza katalog magazynu (../). */
+    /** Protects against escaping the storage directory (../). */
     private Path resolve(String key) {
         Path p = root.resolve(key).normalize();
-        if (!p.startsWith(root)) throw new IllegalArgumentException("Niedozwolony klucz pliku");
+        if (!p.startsWith(root)) throw new IllegalArgumentException("Illegal file key");
         return p;
     }
 }

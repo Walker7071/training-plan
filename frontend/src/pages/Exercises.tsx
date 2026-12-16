@@ -6,6 +6,7 @@ import { useAuth } from '../auth/AuthContext'
 import ExerciseBrowser from '../components/ExerciseBrowser'
 import ExerciseFormModal from '../components/ExerciseFormModal'
 import { Button, ErrorBox, PageHeader } from '../components/ui'
+import { t } from '../i18n'
 
 export default function Exercises() {
   const { user, hasRole } = useAuth()
@@ -24,27 +25,27 @@ export default function Exercises() {
   return (
     <>
       <PageHeader
-        title="Baza ćwiczeń"
-        subtitle="Wybierz ćwiczenie, aby zobaczyć na sylwetce, które mięśnie pracują."
-        actions={<Button onClick={() => setEditing('new')}>{hasRole('ADMIN') ? '+ Dodaj ćwiczenie' : '+ Zaproponuj ćwiczenie'}</Button>}
+        title={t('Exercise library')}
+        subtitle={t('Pick an exercise to see which muscles work on the body model.')}
+        actions={<Button onClick={() => setEditing('new')}>{hasRole('ADMIN') ? t('+ Add exercise') : t('+ Suggest an exercise')}</Button>}
       />
       {error && <div className="mb-3"><ErrorBox message={error} /></div>}
       <ExerciseBrowser
         actions={(ex) =>
           canEdit(ex) && (
             <>
-              <Button size="sm" variant="secondary" onClick={() => setEditing(ex)}>Edytuj</Button>
+              <Button size="sm" variant="secondary" onClick={() => setEditing(ex)}>{t('Edit')}</Button>
               <Button
                 size="sm"
                 variant="ghost"
                 onClick={() => {
-                  if (confirm(`Usunąć ćwiczenie „${ex.name}”?`)) {
+                  if (confirm(t('Delete the exercise “{name}”?', { name: ex.name }))) {
                     setError('')
                     remove.mutate(ex.id)
                   }
                 }}
               >
-                Usuń
+                {t('Delete')}
               </Button>
             </>
           )

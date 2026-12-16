@@ -9,9 +9,9 @@ interface AuthState {
   loading: boolean
   login: (email: string, password: string) => Promise<void>
   register: (data: RegisterData) => Promise<void>
-  /** Pobiera ponownie dane zalogowanego użytkownika (np. po potwierdzeniu e-maila). */
+  /** Fetches the signed-in user's data again (e.g. after e-mail confirmation). */
   refreshUser: () => Promise<void>
-  /** Podmienia sesję (np. po zmianie hasła, gdy serwer wydaje nowe tokeny). */
+  /** Replaces the session (e.g. after a password change, when the server issues new tokens). */
   adoptSession: (res: AuthResponse) => void
   logout: () => Promise<void>
   hasRole: (...roles: Role[]) => boolean
@@ -27,7 +27,7 @@ export interface RegisterData {
 
 const USER_CACHE = 'tp.user'
 
-/** Ostatnio znany profil – pozwala otworzyć aplikację bez sieci (PWA), zamiast wylogowywać użytkownika. */
+/** Last known profile – lets the app open offline (PWA) instead of signing the user out. */
 function readCachedUser(): User | null {
   try {
     return tokens.access() ? (JSON.parse(localStorage.getItem(USER_CACHE) ?? 'null') as User | null) : null
@@ -54,7 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .get<User>('/auth/me')
       .then((r) => setUser(r.data))
       .catch((e) => {
-        // 401/403 po nieudanym odświeżeniu = sesja nieważna; brak sieci = zostajemy na danych z cache
+        // 401/403 after a failed refresh = invalid session; offline = keep the cached data
         if (axios.isAxiosError(e) && e.response) {
           tokens.clear()
           setUser(null)
@@ -104,7 +104,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const refreshToken = tokens.refresh()
     if (refreshToken) await api.post('/auth/logout', { refreshToken }).catch(() => undefined)
     tokens.clear()
-    // dane prywatne z pamięci podręcznej offline nie mogą zostać na urządzeniu po wylogowaniu
+    // private data from the offline cache must not stay on the device after sign-out
     if ('caches' in window) await caches.delete('tp-api').catch(() => undefined)
     localStorage.removeItem('tp.offline-queue')
     setUser(null)
@@ -121,6 +121,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 // eslint-disable-next-line react-refresh/only-export-components
 export function useAuth(): AuthState {
   const ctx = useContext(AuthContext)
-  if (!ctx) throw new Error('useAuth poza AuthProvider')
+  if (!ctx) throw new Error('useAuth must be used inside AuthProvider')
   return ctx
 }

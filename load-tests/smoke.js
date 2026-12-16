@@ -1,6 +1,6 @@
-// Krótki test "dymny" (k6): sprawdza, że kluczowe odczyty działają pod lekkim obciążeniem i mieszczą się w progach.
+// A short "smoke" test (k6): checks that key reads work under light load and stay within thresholds.
 //   docker run --rm --network host -v "$PWD/load-tests:/scripts" -e BASE_URL=http://localhost:8080 grafana/k6 run /scripts/smoke.js
-// Stos pod testem uruchom z RATE_LIMIT_ENABLED=false (inaczej limiter, słusznie, ucina ruch z jednego IP).
+// Run the stack under test with RATE_LIMIT_ENABLED=false (otherwise the limiter, rightly, cuts traffic from one IP).
 import http from 'k6/http'
 import { check, sleep } from 'k6'
 

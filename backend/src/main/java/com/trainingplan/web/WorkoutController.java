@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-/** Dziennik treningowy, statystyki i pomiary ciała zalogowanego użytkownika. */
+/** Training log, statistics and body measurements of the signed-in user. */
 @RestController
 @RequestMapping("/api")
 @RequiredArgsConstructor
@@ -50,7 +50,7 @@ public class WorkoutController {
         return workouts.update(id, req, me);
     }
 
-    /** Zapis pojedynczej serii (upsert) – bez przesyłania całej sesji. */
+    /** Saves a single set (upsert) – without sending the whole session. */
     @PutMapping("/workouts/{id}/sets")
     public SetDto saveSet(@PathVariable Long id, @Valid @RequestBody SetRequest req, @AuthenticationPrincipal AuthUser me) {
         return workouts.saveSet(id, req, me);
@@ -68,7 +68,7 @@ public class WorkoutController {
         workouts.delete(id, me);
     }
 
-    // statystyki (userId opcjonalne – trener może podejrzeć podopiecznego)
+    // statistics (userId optional – a trainer can look at a client)
     @GetMapping("/stats/overview")
     public OverviewDto overview(@RequestParam(required = false) Long userId, @AuthenticationPrincipal AuthUser me) {
         return stats.overview(target(userId, me));
@@ -85,7 +85,7 @@ public class WorkoutController {
         return stats.records(target(userId, me), 50);
     }
 
-    // pomiary ciała
+    // body measurements
     @GetMapping("/measurements")
     public List<MeasurementDto> measurements(@RequestParam(required = false) Long userId, @AuthenticationPrincipal AuthUser me) {
         return measurements.list(target(userId, me));

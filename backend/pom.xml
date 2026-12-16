@@ -95,13 +95,13 @@
         </dependency>
 
 
-        <!-- e-mail (weryfikacja konta, reset hasła, powiadomienia) -->
+        <!-- e-mail (account verification, password reset, notifications) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-mail</artifactId>
         </dependency>
 
-        <!-- cache w pamięci (Caffeine) -->
+        <!-- in-memory cache (Caffeine) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-cache</artifactId>
@@ -111,7 +111,7 @@
             <artifactId>caffeine</artifactId>
         </dependency>
 
-        <!-- obserwowalność: metryki Prometheus, logi JSON, Sentry -->
+        <!-- observability: Prometheus metrics, JSON logs, Sentry -->
         <dependency>
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-registry-prometheus</artifactId>
@@ -127,7 +127,7 @@
             <version>7.22.6</version>
         </dependency>
 
-        <!-- magazyn plików zgodny z S3 (AWS S3, MinIO, Cloudflare R2) -->
+        <!-- S3-compatible file storage (AWS S3, MinIO, Cloudflare R2) -->
         <dependency>
             <groupId>software.amazon.awssdk</groupId>
             <artifactId>s3</artifactId>
@@ -152,7 +152,7 @@
             <version>1.78.1</version>
         </dependency>
 
-        <!-- płatności (Stripe Checkout / Customer Portal) -->
+        <!-- payments (Stripe Checkout / Customer Portal) -->
         <dependency>
             <groupId>com.stripe</groupId>
             <artifactId>stripe-java</artifactId>

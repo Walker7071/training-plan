@@ -14,9 +14,9 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
 /**
- * Chroni /actuator/prometheus. Gdy ustawiono METRICS_TOKEN – wymagany nagłówek {@code Authorization: Bearer <token>}.
- * Bez tokenu endpoint jest dostępny wyłącznie z adresów lokalnych/prywatnych (sieć Dockera), nigdy z internetu
- * (reverse proxy nie wystawia /actuator).
+ * Protects /actuator/prometheus. When METRICS_TOKEN is set, the header {@code Authorization: Bearer <token>} is required.
+ * Without a token the endpoint is reachable only from local/private addresses (the Docker network), never from the internet
+ * (the reverse proxy does not expose /actuator).
  */
 @Component
 public class MetricsAccessFilter extends OncePerRequestFilter {

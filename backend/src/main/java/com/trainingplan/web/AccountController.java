@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 
-/** Prywatność użytkownika: eksport danych, usunięcie konta, dziennik dostępu do własnych danych. */
+/** User privacy and preferences: data export, account deletion, access log, UI language. */
 @RestController
 @RequestMapping("/api/account")
 @RequiredArgsConstructor
@@ -27,9 +27,16 @@ public class AccountController {
     @GetMapping("/export")
     public ResponseEntity<Map<String, Object>> export(@AuthenticationPrincipal AuthUser me) {
         return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename("training-plan-moje-dane.json").build().toString())
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename("training-plan-my-data.json").build().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(account.exportData(me));
+    }
+
+    /** Stores the UI language, which is also used for e-mails and push messages sent to this user. */
+    @PutMapping("/locale")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void setLocale(@Valid @RequestBody LocaleRequest req, @AuthenticationPrincipal AuthUser me) {
+        account.setLocale(me, req.locale());
     }
 
     @PostMapping("/delete")

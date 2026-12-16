@@ -3,6 +3,7 @@ import { api, errorMessage } from '../api/client'
 import type { Relation } from '../api/types'
 import { formatDate } from '../lib/format'
 import { Badge, Button, Card, Empty, ErrorBox, PageHeader, Spinner } from '../components/ui'
+import { t } from '../i18n'
 
 export default function MyTrainer() {
   const qc = useQueryClient()
@@ -21,11 +22,11 @@ export default function MyTrainer() {
 
   return (
     <>
-      <PageHeader title="Mój trener" subtitle="Trener widzi Twoje plany, dziennik i pomiary oraz może układać dla Ciebie plany." />
+      <PageHeader title={t('My trainer')} subtitle={t('Your trainer can see your plans, log and measurements and can build plans for you.')} />
 
-      <h2 className="mb-2 font-semibold">Zaproszenia</h2>
+      <h2 className="mb-2 font-semibold">{t('Invitations')}</h2>
       {invitations.isLoading ? <Spinner /> : !invitations.data?.length ? (
-        <p className="mb-6 text-sm text-slate-500">Brak oczekujących zaproszeń.</p>
+        <p className="mb-6 text-sm text-slate-500">{t('No pending invitations.')}</p>
       ) : (
         <ul className="mb-6 space-y-2">
           {invitations.data.map((r) => (
@@ -33,11 +34,11 @@ export default function MyTrainer() {
               <Card className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div className="font-medium">{r.name}</div>
-                  <div className="text-xs text-slate-500">{r.email} · zaproszenie z {formatDate(r.createdAt)}</div>
+                  <div className="text-xs text-slate-500">{r.email} {t('· invited on')} {formatDate(r.createdAt)}</div>
                 </div>
                 <div className="flex gap-2">
-                  <Button size="sm" onClick={() => respond.mutate({ id: r.id, accept: true })} disabled={respond.isPending}>Akceptuj</Button>
-                  <Button size="sm" variant="secondary" onClick={() => respond.mutate({ id: r.id, accept: false })} disabled={respond.isPending}>Odrzuć</Button>
+                  <Button size="sm" onClick={() => respond.mutate({ id: r.id, accept: true })} disabled={respond.isPending}>{t('Accept')}</Button>
+                  <Button size="sm" variant="secondary" onClick={() => respond.mutate({ id: r.id, accept: false })} disabled={respond.isPending}>{t('Decline')}</Button>
                 </div>
               </Card>
             </li>
@@ -46,20 +47,20 @@ export default function MyTrainer() {
       )}
       {respond.isError && <ErrorBox message={errorMessage(respond.error)} />}
 
-      <h2 className="mb-2 font-semibold">Moi trenerzy</h2>
+      <h2 className="mb-2 font-semibold">{t('My trainers')}</h2>
       {trainers.isLoading ? <Spinner /> : !trainers.data?.length ? (
-        <Empty title="Nie masz przypisanego trenera">Trener może zaprosić Cię po adresie e-mail, z którego się zarejestrowałeś.</Empty>
+        <Empty title={t('You have no trainer yet')}>{t('A trainer can invite you using the e-mail address you registered with.')}</Empty>
       ) : (
         <ul className="space-y-2">
           {trainers.data.map((r) => (
             <li key={r.id}>
               <Card className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <div className="font-medium">{r.name} <Badge tone="green">aktywny</Badge></div>
-                  <div className="text-xs text-slate-500">{r.email} · od {formatDate(r.createdAt)}</div>
+                  <div className="font-medium">{r.name} <Badge tone="green">{t('active')}</Badge></div>
+                  <div className="text-xs text-slate-500">{r.email} {t('· since')} {formatDate(r.createdAt)}</div>
                 </div>
-                <Button size="sm" variant="ghost" onClick={() => confirm(`Zakończyć współpracę z ${r.name}? Trener straci dostęp do Twoich danych.`) && remove.mutate(r.id)}>
-                  Zakończ współpracę
+                <Button size="sm" variant="ghost" onClick={() => confirm(t('End cooperation with {name}? The trainer will lose access to your data.', { name: r.name })) && remove.mutate(r.id)}>
+                  {t('End cooperation')}
                 </Button>
               </Card>
             </li>

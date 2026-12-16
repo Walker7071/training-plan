@@ -12,9 +12,9 @@ import java.time.Duration;
 import java.util.List;
 
 /**
- * Cache w pamięci instancji (Caffeine). Dane referencyjne (mięśnie) zmieniają się tylko przez migracje,
- * a lista zatwierdzonych ćwiczeń – przez moderację, więc krótki TTL + unieważnianie przy zapisie w zupełności wystarcza.
- * Przy wielu instancjach i potrzebie natychmiastowej spójności zamień na Redis (ta sama adnotacja @Cacheable).
+ * Per-instance in-memory cache (Caffeine). Reference data (muscles) changes only through migrations,
+ * and the list of approved exercises through moderation, so a short TTL + eviction on write is plenty.
+ * With many instances and a need for immediate consistency, switch to Redis (the same @Cacheable annotation).
  */
 @Configuration
 @EnableCaching

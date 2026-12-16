@@ -1,11 +1,11 @@
-/** Rejestruje service workera (tylko w buildzie produkcyjnym). Aktualizacja jest stosowana po odświeżeniu karty. */
+/** Registers the service worker (production build only). An update is applied after the tab is refreshed. */
 export function registerPwa() {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
   window.addEventListener('load', () => {
     navigator.serviceWorker
       .register('/sw.js', { scope: '/' })
       .then((reg) => {
-        // nowa wersja: aktywuj od razu, gdy użytkownik nie ma otwartej żadnej innej karty z aplikacją
+        // new version: activate right away when the user has no other tab of the app open
         reg.addEventListener('updatefound', () => {
           const worker = reg.installing
           worker?.addEventListener('statechange', () => {

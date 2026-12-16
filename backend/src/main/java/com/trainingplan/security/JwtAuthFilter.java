@@ -20,7 +20,7 @@ import java.util.List;
 public class JwtAuthFilter extends OncePerRequestFilter {
     private final JwtService jwt;
 
-    /** Wymagane dla odpowiedzi asynchronicznych (eksport plików): ponowna autoryzacja w dispatchu ASYNC. */
+    /** Required for asynchronous responses (file export): re-authorization in the ASYNC dispatch. */
     @Override
     protected boolean shouldNotFilterAsyncDispatch() {
         return false;

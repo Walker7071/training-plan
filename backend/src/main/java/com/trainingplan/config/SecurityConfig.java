@@ -1,5 +1,6 @@
 package com.trainingplan.config;
 
+import com.trainingplan.i18n.I18n;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.trainingplan.infra.MetricsAccessFilter;
 import com.trainingplan.infra.RateLimitFilter;
@@ -44,7 +45,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/refresh", "/api/auth/logout",
                                 "/api/auth/verify-email", "/api/auth/forgot-password", "/api/auth/reset-password").permitAll()
                         .requestMatchers("/api/billing/webhook", "/api/push/public-key", "/api/config").permitAll()
-                        .requestMatchers("/actuator/prometheus").permitAll() // chroni go MetricsAccessFilter
+                        .requestMatchers("/actuator/prometheus").permitAll() // protected by MetricsAccessFilter
                         .requestMatchers("/api/public/**").permitAll()
                         .requestMatchers("/actuator/health/**", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
@@ -53,8 +54,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().denyAll())
                 .exceptionHandling(e -> e
-                        .authenticationEntryPoint((req, res, ex) -> write(res, mapper, HttpStatus.UNAUTHORIZED, "Wymagane logowanie"))
-                        .accessDeniedHandler((req, res, ex) -> write(res, mapper, HttpStatus.FORBIDDEN, "Brak uprawnień")))
+                        .authenticationEntryPoint((req, res, ex) -> write(res, mapper, HttpStatus.UNAUTHORIZED, I18n.t("Authentication required")))
+                        .accessDeniedHandler((req, res, ex) -> write(res, mapper, HttpStatus.FORBIDDEN, I18n.t("Access denied"))))
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterAfter(rateLimit, JwtAuthFilter.class)
                 .addFilterBefore(metricsFilter, JwtAuthFilter.class)

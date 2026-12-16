@@ -1,5 +1,6 @@
 package com.trainingplan.infra;
 
+import com.trainingplan.i18n.I18n;
 import com.trainingplan.config.AppProperties;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.mail.internet.MimeMessage;
@@ -20,9 +21,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Wysyłka e-maili. Przy {@code app.mail.enabled=false} (domyślnie w dev) wiadomości trafiają tylko do logów
- * i do bufora {@link #outbox()}, dzięki czemu cały przepływ (np. reset hasła) da się przejść bez serwera SMTP.
- * Wysyłka SMTP odbywa się w osobnej puli – wolny serwer pocztowy nie blokuje żądań HTTP.
+ * Sending e-mails. With {@code app.mail.enabled=false} (the dev default) messages only go to the log
+ * and to the {@link #outbox()} buffer, so the whole flow (e.g. password reset) works without an SMTP server.
+ * SMTP delivery runs in a separate pool – a slow mail server does not block HTTP requests.
  */
 @Service
 @Slf4j
@@ -54,7 +55,7 @@ public class MailService {
 
         JavaMailSender mailSender = sender.getIfAvailable();
         if (!props.mail().enabled() || mailSender == null) {
-            log.info("[mail wyłączony] do={} temat=\"{}\"", to, subject);
+            log.info("[mail disabled] to={} subject=\"{}\"", to, subject);
             metrics.counter("tp_emails_total", "result", "skipped").increment();
             return;
         }
@@ -70,12 +71,12 @@ public class MailService {
                 metrics.counter("tp_emails_total", "result", "sent").increment();
             } catch (Exception e) {
                 metrics.counter("tp_emails_total", "result", "failed").increment();
-                log.warn("Nie udało się wysłać e-maila do {}: {}", to, e.getMessage());
+                log.warn("Could not send e-mail to {}: {}", to, e.getMessage());
             }
         });
     }
 
-    /** Ostatnie wysłane wiadomości (do testów i podglądu w trybie deweloperskim). */
+    /** Most recent messages (for tests and dev-mode inspection). */
     public List<Mail> outbox() {
         return new ArrayList<>(outbox);
     }
@@ -86,12 +87,13 @@ public class MailService {
         return null;
     }
 
-    /** Prosty, responsywny szablon wiadomości. */
-    public static String layout(String heading, String paragraph, String buttonLabel, String url, String footer) {
+    /** Simple, responsive message template. */
+    public static String layout(String lang, String heading, String paragraph, String buttonLabel, String url, String footer) {
         String button = buttonLabel == null ? "" : """
                 <p style="margin:28px 0"><a href="%s" style="background:#c19a46;color:#09090c;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:600;display:inline-block">%s</a></p>
-                <p style="color:#77746c;font-size:12px;word-break:break-all">Jeśli przycisk nie działa, skopiuj adres: %s</p>
-                """.formatted(HtmlUtils.htmlEscape(url), HtmlUtils.htmlEscape(buttonLabel), HtmlUtils.htmlEscape(url));
+                <p style="color:#77746c;font-size:12px;word-break:break-all">%s %s</p>
+                """.formatted(HtmlUtils.htmlEscape(url), HtmlUtils.htmlEscape(buttonLabel),
+                HtmlUtils.htmlEscape(I18n.tl(lang, "If the button does not work, copy this address:")), HtmlUtils.htmlEscape(url));
         return """
                 <div style="font-family:Inter,Segoe UI,Arial,sans-serif;max-width:520px;margin:0 auto;padding:32px 24px;color:#131317">
                   <div style="font-size:13px;letter-spacing:.2em;text-transform:uppercase;color:#a8812f;font-weight:700">Training Plan</div>

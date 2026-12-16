@@ -29,7 +29,7 @@ public class TrainingPlan {
     @JoinColumn(name = "owner_id")
     private User owner;
 
-    /** Trener, który utworzył plan dla podopiecznego (null = właściciel sam). */
+    /** The trainer who created the plan for a client (null = the owner themself). */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by")
     private User createdBy;

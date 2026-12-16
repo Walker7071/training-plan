@@ -67,7 +67,7 @@ class AuthAndExerciseIntegrationTest extends IntegrationTest {
     @Test
     void userProposedExerciseGoesThroughModeration() {
         Session author = register(false), other = register(false), admin = admin();
-        Map<String, Object> body = Map.of("name", "Moje ćwiczenie " + System.nanoTime(), "equipment", "DUMBBELL",
+        Map<String, Object> body = Map.of("name", "My exercise " + System.nanoTime(), "equipment", "DUMBBELL",
                 "difficulty", "BEGINNER", "category", "STRENGTH",
                 "muscles", List.of(Map.of("muscleCode", "biceps", "role", "PRIMARY")));
 
@@ -84,7 +84,7 @@ class AuthAndExerciseIntegrationTest extends IntegrationTest {
         assertThat(approved.getBody().get("status").asText()).isEqualTo("APPROVED");
         assertThat(call(HttpMethod.GET, "/api/exercises/" + id, other.token(), null).getStatusCode()).isEqualTo(HttpStatus.OK);
 
-        // zatwierdzonego użytkownik już nie edytuje
+        // once approved, the user can no longer edit it
         assertThat(call(HttpMethod.PUT, "/api/exercises/" + id, author.token(), body).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
     }
 
@@ -99,10 +99,10 @@ class AuthAndExerciseIntegrationTest extends IntegrationTest {
         assertThat(ok.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(ok.getBody().get("videoUrl").asText()).isEqualTo("https://www.youtube.com/watch?v=abc123");
 
-        // niebezpieczne schematy są odrzucane
+        // unsafe schemes are rejected
         assertThat(call(HttpMethod.POST, "/api/exercises", s.token(), body.apply("javascript:alert(1)")).getStatusCode())
                 .isEqualTo(HttpStatus.BAD_REQUEST);
-        // pusty adres = brak wideo
+        // an empty address = no video
         var empty = call(HttpMethod.POST, "/api/exercises", s.token(), body.apply(""));
         assertThat(empty.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(empty.getBody().path("videoUrl").asText("")).isEmpty();
@@ -111,7 +111,7 @@ class AuthAndExerciseIntegrationTest extends IntegrationTest {
     @Test
     void exerciseValidation() {
         Session s = register(false);
-        var noPrimary = call(HttpMethod.POST, "/api/exercises", s.token(), Map.of("name", "Bez głównego", "equipment", "BARBELL",
+        var noPrimary = call(HttpMethod.POST, "/api/exercises", s.token(), Map.of("name", "No primary", "equipment", "BARBELL",
                 "difficulty", "BEGINNER", "category", "STRENGTH",
                 "muscles", List.of(Map.of("muscleCode", "biceps", "role", "SECONDARY"))));
         assertThat(noPrimary.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);

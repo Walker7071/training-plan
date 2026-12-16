@@ -9,8 +9,10 @@ import { useAuth } from '../auth/AuthContext'
 import BodyMap, { BodyLegend, muscleValues } from '../components/body/BodyMap'
 import { Badge, Button, Card, ErrorBox, Spinner } from '../components/ui'
 import { formatReps } from '../lib/format'
+import { t } from '../i18n'
+import LanguageSwitcher from '../i18n/LanguageSwitcher'
 
-/** Publiczny, tylko do odczytu widok planu udostępnionego linkiem. */
+/** Public, read-only view of a plan shared by link. */
 export default function PublicPlan() {
   const { token } = useParams()
   const { user } = useAuth()
@@ -24,7 +26,7 @@ export default function PublicPlan() {
   })
 
   if (q.isLoading) return <Spinner />
-  if (q.isError || !q.data) return <div className="mx-auto max-w-lg p-6"><ErrorBox message="Ten plan nie istnieje lub link został wyłączony." /></div>
+  if (q.isError || !q.data) return <div className="mx-auto max-w-lg p-6"><ErrorBox message={t('This plan does not exist or the link has been disabled.')} /></div>
   const plan = q.data
 
   const all: Record<string, number> = {}
@@ -43,16 +45,17 @@ export default function PublicPlan() {
           <Link to="/" className="inline-flex items-center gap-1.5 text-sm text-blue-700 hover:underline dark:text-blue-300"><ArrowLeft className="h-4 w-4" /> Training Plan</Link>
           <h1 className="mt-1 text-2xl font-bold">{plan.name}</h1>
           {plan.description && <p className="text-sm text-slate-500">{plan.description}</p>}
-          <p className="mt-1 text-xs text-slate-400">Autor: {plan.ownerName}</p>
+          <p className="mt-1 text-xs text-slate-400">{t('Author:')} {plan.ownerName}</p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <LanguageSwitcher />
           {(['pdf', 'docx', 'txt'] as const).map((f) => (
             <Button key={f} variant="secondary" onClick={() => downloadFile(`/public/plans/${token}/export?format=${f}`, false)} className="uppercase">{f}</Button>
           ))}
           {user ? (
-            <Button onClick={() => clone.mutate()} disabled={clone.isPending}>Skopiuj do moich planów</Button>
+            <Button onClick={() => clone.mutate()} disabled={clone.isPending}>{t('Copy to my plans')}</Button>
           ) : (
-            <Link to="/login" state={{ from: `/p/${token}` }}><Button>Zaloguj się, aby skopiować</Button></Link>
+            <Link to="/login" state={{ from: `/p/${token}` }}><Button>{t('Sign in to copy')}</Button></Link>
           )}
         </div>
       </div>
@@ -62,7 +65,7 @@ export default function PublicPlan() {
         <div className="space-y-4">
           {plan.days.map((d) => (
             <Card key={d.id}>
-              <h2 className="mb-1 font-semibold">Dzień {d.position + 1} – {d.name}</h2>
+              <h2 className="mb-1 font-semibold">{t('Day')} {d.position + 1} – {d.name}</h2>
               {d.notes && <p className="mb-2 text-sm italic text-slate-500">{d.notes}</p>}
               <ul className="divide-y divide-slate-100 dark:divide-slate-800">
                 {d.exercises.map((e) => (
@@ -77,7 +80,7 @@ export default function PublicPlan() {
                     </div>
                   </li>
                 ))}
-                {!d.exercises.length && <li className="py-2 text-sm text-slate-500">Brak ćwiczeń</li>}
+                {!d.exercises.length && <li className="py-2 text-sm text-slate-500">{t('No exercises')}</li>}
               </ul>
             </Card>
           ))}
@@ -85,7 +88,7 @@ export default function PublicPlan() {
         <Card className="lg:sticky lg:top-4 lg:self-start">
           {hover ? <BodyMap values={hover} /> : <BodyMap values={all} mode="heat" />}
           <div className="mt-2"><BodyLegend mode={hover ? 'role' : 'heat'} /></div>
-          <p className="mt-2 text-center text-xs text-slate-500">{hover ? 'Mięśnie wybranego ćwiczenia' : 'Obciążenie mięśni w całym planie'}</p>
+          <p className="mt-2 text-center text-xs text-slate-500">{hover ? t('Muscles of the selected exercise') : t('Muscle load across the whole plan')}</p>
         </Card>
       </div>
     </div>

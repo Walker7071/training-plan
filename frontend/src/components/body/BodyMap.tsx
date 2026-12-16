@@ -1,17 +1,19 @@
-import { HEAD, MIRROR, MUSCLES, MUSCLE_NAMES, OUTLINE_HALF, VIEWBOX, type BodyView } from './bodyData'
+import { HEAD, MIRROR, MUSCLES, OUTLINE_HALF, VIEWBOX, type BodyView } from './bodyData'
+import { muscleName } from '../../lib/muscles'
 import { cx } from '../ui'
+import { t } from '../../i18n'
 
 export interface BodyMapProps {
-  /** wartości 0–1 na kod mięśnia. W trybie `role`: 1 = główny, 0.5 = pomocniczy. W trybie `heat`: dowolna skala. */
+  /** values 0–1 per muscle code. In `role` mode: 1 = primary, 0.5 = secondary. In `heat` mode: any scale. */
   values: Record<string, number>
   mode?: 'role' | 'heat'
-  /** w trybie heat: wartość odpowiadająca pełnemu nasyceniu (domyślnie max z values) */
+  /** in heat mode: the value that corresponds to full saturation (defaults to the max of values) */
   max?: number
   view?: BodyView | 'both'
   selected?: string | null
   onSelect?: (code: string) => void
   className?: string
-  /** szerokość pojedynczego widoku (px); domyślnie dopasowuje się do kontenera */
+  /** width of a single view (px); by default fits the container */
   maxWidth?: number
 }
 
@@ -34,7 +36,7 @@ function SingleView({ view, values, mode, max, selected, onSelect, maxWidth }: R
     <svg
       viewBox={VIEWBOX}
       role="img"
-      aria-label={view === 'front' ? 'Sylwetka – widok z przodu' : 'Sylwetka – widok z tyłu'}
+      aria-label={view === 'front' ? t('Body – front view') : t('Body – back view')}
       className={cx('body-map h-auto w-full', onSelect && 'interactive')}
       style={maxWidth ? { maxWidth } : undefined}
     >
@@ -57,7 +59,7 @@ function SingleView({ view, values, mode, max, selected, onSelect, maxWidth }: R
             data-active={active || undefined}
             onClick={onSelect ? () => onSelect(m.code) : undefined}
           >
-            <title>{MUSCLE_NAMES[m.code] ?? m.code}</title>
+            <title>{muscleName(m.code)}</title>
             <g>{half}</g>
             <g transform={MIRROR}>{half}</g>
           </g>
@@ -67,7 +69,7 @@ function SingleView({ view, values, mode, max, selected, onSelect, maxWidth }: R
   )
 }
 
-/** Interaktywny model człowieka z podświetlanymi mięśniami (przód / tył / oba widoki). */
+/** Interactive human model with highlighted muscles (front / back / both views). */
 export default function BodyMap({ values, mode = 'role', max, view = 'both', selected, onSelect, className, maxWidth }: BodyMapProps) {
   const peak = max ?? Math.max(1, ...Object.values(values))
   const views: BodyView[] = view === 'both' ? ['front', 'back'] : [view]
@@ -77,7 +79,7 @@ export default function BodyMap({ values, mode = 'role', max, view = 'both', sel
         <div key={v} className="flex-1 text-center" style={maxWidth ? { maxWidth } : undefined}>
           <SingleView view={v} values={values} mode={mode} max={peak} selected={selected} onSelect={onSelect} maxWidth={maxWidth} />
           {view === 'both' && (
-            <span className="text-[10px] font-medium uppercase tracking-wider text-slate-400">{v === 'front' ? 'przód' : 'tył'}</span>
+            <span className="text-[10px] font-medium uppercase tracking-wider text-slate-400">{v === 'front' ? t('front') : t('back')}</span>
           )}
         </div>
       ))}
@@ -89,25 +91,25 @@ export function BodyLegend({ mode = 'role' }: { mode?: 'role' | 'heat' }) {
   return mode === 'role' ? (
     <div className="flex items-center justify-center gap-4 text-xs text-slate-500">
       <span className="flex items-center gap-1.5">
-        <i className="inline-block h-3 w-3 rounded-sm" style={{ background: 'var(--body-primary)' }} /> główny
+        <i className="inline-block h-3 w-3 rounded-sm" style={{ background: 'var(--body-primary)' }} /> {t('primary')}
       </span>
       <span className="flex items-center gap-1.5">
-        <i className="inline-block h-3 w-3 rounded-sm" style={{ background: 'var(--body-secondary)' }} /> pomocniczy
+        <i className="inline-block h-3 w-3 rounded-sm" style={{ background: 'var(--body-secondary)' }} /> {t('secondary')}
       </span>
     </div>
   ) : (
     <div className="flex items-center justify-center gap-2 text-xs text-slate-500">
-      <span>mało</span>
+      <span>{t('low')}</span>
       <i
         className="inline-block h-2.5 w-24 rounded-sm"
         style={{ background: 'linear-gradient(to right, var(--body-base), var(--body-primary))' }}
       />
-      <span>dużo</span>
+      <span>{t('high')}</span>
     </div>
   )
 }
 
-/** Zamienia listę mięśni ćwiczenia na wartości dla BodyMap (główny = 1, pomocniczy = 0.5). */
+/** Turns an exercise's muscle list into values for BodyMap (primary = 1, secondary = 0.5). */
 export function muscleValues(muscles: { muscleCode: string; role: 'PRIMARY' | 'SECONDARY' }[]): Record<string, number> {
   const out: Record<string, number> = {}
   for (const m of muscles) out[m.muscleCode] = Math.max(out[m.muscleCode] ?? 0, m.role === 'PRIMARY' ? 1 : 0.5)

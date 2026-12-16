@@ -38,7 +38,7 @@ public final class PlanDtos {
             @Min(1) @Max(20) Integer supersetGroup,
             @Size(max = 500) String notes) {}
 
-    /** exercises == null oznacza „nie zmieniaj ćwiczeń”, pusta lista czyści dzień. */
+    /** exercises == null means "do not change the exercises", an empty list clears the day. */
     public record DayRequest(@NotBlank @Size(max = 100) String name, @Size(max = 2000) String notes,
                              @Valid @Size(max = 40) List<DayExerciseRequest> exercises) {}
 
@@ -48,7 +48,7 @@ public final class PlanDtos {
 
     public record Insight(String level, String message) {}
 
-    /** Objętość = liczba serii; mięsień główny liczy się 1.0, pomocniczy 0.5. */
+    /** Volume = number of sets; a primary muscle counts 1.0, a secondary one 0.5. */
     public record MuscleVolumeDto(Map<String, Double> total, Map<Long, Map<String, Double>> perDay,
                                   List<Insight> insights) {}
 }

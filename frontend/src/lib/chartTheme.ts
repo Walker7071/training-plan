@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 
-/** Wspólny wygląd wykresów (Recharts) spójny z motywem „Obsidian & Champagne”. */
+/** Shared chart look (Recharts) consistent with the "Obsidian & Champagne" theme. */
 export const CHART = {
   gold: '#d0a95a',
   goldSoft: '#ddc07c',

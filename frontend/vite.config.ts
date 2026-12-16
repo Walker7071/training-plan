@@ -13,12 +13,12 @@ export default defineConfig({
       srcDir: 'src',
       filename: 'sw.ts',
       registerType: 'prompt',
-      injectRegister: false, // rejestracja w src/lib/pwa.ts
+      injectRegister: false, // registered in src/lib/pwa.ts
       manifest: {
-        name: 'Training Plan – planer treningowy',
+        name: 'Training Plan – workout planner',
         short_name: 'Training Plan',
-        description: 'Plany treningowe, dziennik i postępy z podświetlaniem mięśni.',
-        lang: 'pl',
+        description: 'Training plans, workout log and progress with muscle highlighting.',
+        lang: 'en',
         start_url: '/',
         scope: '/',
         display: 'standalone',
@@ -30,8 +30,8 @@ export default defineConfig({
           { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
         shortcuts: [
-          { name: 'Dziennik treningów', url: '/workouts' },
-          { name: 'Moje plany', url: '/plans' },
+          { name: 'Workout log', url: '/workouts' },
+          { name: 'My plans', url: '/plans' },
         ],
       },
       injectManifest: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], maximumFileSizeToCacheInBytes: 3_000_000 },

@@ -41,8 +41,8 @@ public class MeasurementService {
     }
 
     private BodyMeasurement owned(Long userId, Long id) {
-        BodyMeasurement m = repo.findById(id).orElseThrow(() -> ApiException.notFound("Pomiar"));
-        if (!m.getUser().getId().equals(userId)) throw ApiException.notFound("Pomiar");
+        BodyMeasurement m = repo.findById(id).orElseThrow(() -> ApiException.notFound("Measurement"));
+        if (!m.getUser().getId().equals(userId)) throw ApiException.notFound("Measurement");
         return m;
     }
 

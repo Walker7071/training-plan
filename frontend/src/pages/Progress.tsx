@@ -8,8 +8,9 @@ import ExerciseBrowser from '../components/ExerciseBrowser'
 import StatsPanels from '../components/StatsPanels'
 import { Button, Card, Empty, Modal, PageHeader, Spinner } from '../components/ui'
 import { formatDate } from '../lib/format'
+import { t } from '../i18n'
 
-/** Wykres progresji (szac. 1RM i maks. ciężar) wybranego ćwiczenia – dla siebie lub podopiecznego. */
+/** Progression chart (estimated 1RM and max weight) of the chosen exercise – for yourself or a client. */
 export function ExerciseProgress({ userId }: { userId?: number }) {
   const [exercise, setExercise] = useState<Pick<Exercise, 'id' | 'name'> | null>(null)
   const [picking, setPicking] = useState(false)
@@ -27,12 +28,12 @@ export function ExerciseProgress({ userId }: { userId?: number }) {
   return (
     <Card>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-semibold">Progresja w ćwiczeniu{exercise && `: ${exercise.name}`}</h3>
-        <Button variant="secondary" size="sm" onClick={() => setPicking(true)}>{exercise ? 'Zmień ćwiczenie' : 'Wybierz ćwiczenie'}</Button>
+        <h3 className="font-semibold">{t('Exercise progression')}{exercise && `: ${exercise.name}`}</h3>
+        <Button variant="secondary" size="sm" onClick={() => setPicking(true)}>{exercise ? t('Change exercise') : t('Choose exercise')}</Button>
       </div>
       {!exercise ? (
         <>
-          <p className="mb-2 text-sm text-slate-500">Wybierz ćwiczenie z bazy lub kliknij jeden z rekordów:</p>
+          <p className="mb-2 text-sm text-slate-500">{t('Pick an exercise from the library or click one of your records:')}</p>
           {records.isLoading ? (
             <Spinner />
           ) : (
@@ -46,14 +47,14 @@ export function ExerciseProgress({ userId }: { userId?: number }) {
                   {r.exerciseName} · {r.estOneRm} kg
                 </button>
               ))}
-              {!records.data?.length && <span className="text-sm text-slate-500">Brak zapisanych serii z ciężarem.</span>}
+              {!records.data?.length && <span className="text-sm text-slate-500">{t('No logged sets with weight.')}</span>}
             </div>
           )}
         </>
       ) : progress.isLoading ? (
         <Spinner />
       ) : !progress.data?.length ? (
-        <Empty title="Brak danych dla tego ćwiczenia" />
+        <Empty title={t('No data for this exercise')} />
       ) : (
         <div className="h-72">
           <ResponsiveContainer width="100%" height="100%">
@@ -63,17 +64,17 @@ export function ExerciseProgress({ userId }: { userId?: number }) {
               <YAxis tick={CHART.axis} axisLine={false} tickLine={false} width={44} domain={['auto', 'auto']} />
               <Tooltip {...tooltipStyle} />
               <Legend />
-              <Line type="monotone" dataKey="estOneRm" name="Szac. 1RM (kg)" stroke={CHART.gold} strokeWidth={2} dot />
-              <Line type="monotone" dataKey="maxWeight" name="Maks. ciężar (kg)" stroke={CHART.coral} strokeWidth={2} dot />
+              <Line type="monotone" dataKey="estOneRm" name={t('Est. 1RM (kg)')} stroke={CHART.gold} strokeWidth={2} dot />
+              <Line type="monotone" dataKey="maxWeight" name={t('Max weight (kg)')} stroke={CHART.coral} strokeWidth={2} dot />
             </LineChart>
           </ResponsiveContainer>
         </div>
       )}
       {picking && (
-        <Modal title="Wybierz ćwiczenie" wide onClose={() => setPicking(false)}>
+        <Modal title={t('Choose exercise')} wide onClose={() => setPicking(false)}>
           <ExerciseBrowser
             compact
-            pickLabel="Wybierz"
+            pickLabel={t('Choose')}
             onPick={(e) => {
               setExercise({ id: e.id, name: e.name })
               setPicking(false)
@@ -88,7 +89,7 @@ export function ExerciseProgress({ userId }: { userId?: number }) {
 export default function Progress() {
   return (
     <>
-      <PageHeader title="Postępy" subtitle="Wykresy objętości, rekordy i progresja w ćwiczeniach" />
+      <PageHeader title={t('Progress')} subtitle={t('Volume charts, records and exercise progression')} />
       <div className="space-y-4">
         <StatsPanels />
         <ExerciseProgress />

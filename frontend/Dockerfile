@@ -4,7 +4,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-# zmienne wkompilowywane w aplikację (publiczne – nie umieszczaj tu sekretów)
+# variables compiled into the app (public – do not put secrets here)
 ARG VITE_SHOW_DEMO_ACCOUNTS=true
 ARG VITE_OPERATOR_NAME=
 ARG VITE_CONTACT_EMAIL=

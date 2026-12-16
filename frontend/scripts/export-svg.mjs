@@ -1,5 +1,5 @@
-// Generuje statyczne pliki SVG sylwetki z danych w bodyData.ts.
-// Użycie: node scripts/export-svg.mjs   (Node >= 22.6 z obsługą type-stripping)
+// Generates static SVG files of the figure from the data in bodyData.ts.
+// Usage: node scripts/export-svg.mjs   (Node >= 22.6 with type-stripping support)
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { MUSCLES, OUTLINE_HALF, HEAD, MIRROR, MUSCLE_NAMES } from '../src/components/body/bodyData.ts'
 
@@ -24,12 +24,12 @@ function view(name, offsetX, values) {
 }
 
 function svg(values) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 470" width="420" height="470" role="img" aria-label="Model sylwetki człowieka">
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 470" width="420" height="470" role="img" aria-label="Human body model">
   <rect width="420" height="470" fill="#ffffff"/>
   ${view('front', 5, values)}
   ${view('back', 215, values)}
-  <text x="105" y="462" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#64748b">PRZÓD</text>
-  <text x="315" y="462" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#64748b">TYŁ</text>
+  <text x="105" y="462" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#64748b">FRONT</text>
+  <text x="315" y="462" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#64748b">BACK</text>
 </svg>
 `
 }
@@ -41,4 +41,4 @@ const demo = svg({ chest: 1, triceps: 0.5, 'deltoid-anterior': 0.5, abs: 0.5, la
 writeFileSync('../docs/human-body.svg', neutral)
 writeFileSync('../docs/human-body-demo.svg', demo)
 writeFileSync('public/human-body.svg', neutral)
-console.log('Zapisano docs/human-body.svg, docs/human-body-demo.svg, public/human-body.svg')
+console.log('Saved docs/human-body.svg, docs/human-body-demo.svg, public/human-body.svg')

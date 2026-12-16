@@ -32,7 +32,7 @@ public class BillingAccount {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt = Instant.now();
 
-    /** Plan PRO obowiązuje dla aktywnej lub próbnej subskrypcji. */
+    /** The PRO plan applies to an active or trialing subscription. */
     public boolean isPro() {
         return "active".equals(status) || "trialing".equals(status) || "past_due".equals(status);
     }

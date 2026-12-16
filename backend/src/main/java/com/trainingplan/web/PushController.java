@@ -1,5 +1,6 @@
 package com.trainingplan.web;
 
+import com.trainingplan.i18n.I18n;
 import com.trainingplan.infra.PushService;
 import com.trainingplan.security.AuthUser;
 import jakarta.validation.Valid;
@@ -24,8 +25,8 @@ public class PushController {
     @PostMapping("/subscribe")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void subscribe(@Valid @RequestBody SubscribeRequest req, @AuthenticationPrincipal AuthUser me) {
-        if (!push.enabled()) throw ApiException.badRequest("Powiadomienia push nie są skonfigurowane na serwerze");
-        if (!req.endpoint().startsWith("https://")) throw ApiException.badRequest("Nieprawidłowy adres subskrypcji");
+        if (!push.enabled()) throw ApiException.badRequest(I18n.t("Push notifications are not configured on the server"));
+        if (!req.endpoint().startsWith("https://")) throw ApiException.badRequest(I18n.t("Invalid subscription address"));
         push.subscribe(me.id(), req.endpoint(), req.p256dh(), req.auth());
     }
 

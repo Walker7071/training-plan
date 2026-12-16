@@ -40,9 +40,17 @@ export interface ExerciseMuscle {
 }
 export interface Exercise {
   id: number
+  /** Localized for the current language. */
   name: string
   description?: string
   instructions?: string
+  /** Raw stored texts: default (English) and Polish – used by the admin form. */
+  nameEn: string
+  descriptionEn?: string
+  instructionsEn?: string
+  namePl?: string
+  descriptionPl?: string
+  instructionsPl?: string
   videoUrl?: string
   imageUrl?: string
   equipment: Equipment
@@ -58,6 +66,9 @@ export interface ExerciseRequest {
   name: string
   description?: string
   instructions?: string
+  namePl?: string
+  descriptionPl?: string
+  instructionsPl?: string
   videoUrl?: string
   equipment: Equipment
   difficulty: Difficulty

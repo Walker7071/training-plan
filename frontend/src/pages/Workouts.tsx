@@ -6,6 +6,7 @@ import { api, errorMessage } from '../api/client'
 import type { Page, Plan, PlanSummary, Workout, WorkoutSummary } from '../api/types'
 import { formatDateTime, formatDuration, formatVolume } from '../lib/format'
 import { Badge, Button, Card, Empty, ErrorBox, Field, Input, Modal, PageHeader, Select, Spinner } from '../components/ui'
+import { t } from '../i18n'
 
 export function WorkoutList({ items, linkBase = '/workouts' }: { items: WorkoutSummary[]; linkBase?: string | null }) {
   return (
@@ -16,15 +17,15 @@ export function WorkoutList({ items, linkBase = '/workouts' }: { items: WorkoutS
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <div className="font-semibold">
-                  {w.dayName ?? 'Trening'}
+                  {w.dayName ?? t('Training')}
                   {w.planName && <span className="font-normal text-slate-500"> · {w.planName}</span>}
                 </div>
                 <div className="text-xs text-slate-500">{formatDateTime(w.startedAt)} · {formatDuration(w.startedAt, w.finishedAt)}</div>
               </div>
               <div className="flex flex-wrap gap-1.5">
-                {!w.finishedAt && <Badge tone="amber">w trakcie</Badge>}
-                <Badge tone="blue">{w.exerciseCount} ćwiczeń</Badge>
-                <Badge>{w.completedSets} serii</Badge>
+                {!w.finishedAt && <Badge tone="amber">{t('in progress')}</Badge>}
+                <Badge tone="blue">{w.exerciseCount} {t('exercises')}</Badge>
+                <Badge>{w.completedSets} {t('sets')}</Badge>
                 <Badge tone="green">{formatVolume(w.totalVolume)}</Badge>
               </div>
             </div>
@@ -59,46 +60,46 @@ export default function Workouts() {
 
   return (
     <>
-      <PageHeader title="Dziennik treningowy" subtitle="Historia i zapis treningów" actions={<Button onClick={() => setStarting(true)}>▶ Rozpocznij trening</Button>} />
+      <PageHeader title={t('Training log')} subtitle={t('History and record of your workouts')} actions={<Button onClick={() => setStarting(true)}>{t('▶ Start workout')}</Button>} />
       {list.isLoading ? (
         <Spinner />
       ) : !list.data?.content.length ? (
-        <Empty title="Dziennik jest pusty">Rozpocznij pierwszy trening z planu albo trening wolny.</Empty>
+        <Empty title={t('Your log is empty')}>{t('Start your first workout from a plan or a free workout.')}</Empty>
       ) : (
         <>
           <WorkoutList items={list.data.content} />
           <div className="mt-3 flex items-center justify-between text-sm text-slate-500">
-            <span>Strona {list.data.number + 1} z {Math.max(1, list.data.totalPages)}</span>
+            <span>{t('Page')} {list.data.number + 1} {t('of')} {Math.max(1, list.data.totalPages)}</span>
             <div className="flex gap-2">
-              <Button variant="secondary" size="sm" disabled={page === 0} onClick={() => setPage((p) => p - 1)}><ChevronLeft className="h-3.5 w-3.5" /> Nowsze</Button>
-              <Button variant="secondary" size="sm" disabled={page + 1 >= list.data.totalPages} onClick={() => setPage((p) => p + 1)}>Starsze <ChevronRight className="h-3.5 w-3.5" /></Button>
+              <Button variant="secondary" size="sm" disabled={page === 0} onClick={() => setPage((p) => p - 1)}><ChevronLeft className="h-3.5 w-3.5" /> {t('Newer')}</Button>
+              <Button variant="secondary" size="sm" disabled={page + 1 >= list.data.totalPages} onClick={() => setPage((p) => p + 1)}>{t('Older')} <ChevronRight className="h-3.5 w-3.5" /></Button>
             </div>
           </div>
         </>
       )}
 
       {starting && (
-        <Modal title="Rozpocznij trening" onClose={() => setStarting(false)}>
+        <Modal title={t('Start workout')} onClose={() => setStarting(false)}>
           <div className="space-y-3">
-            <Field label="Z planu">
+            <Field label={t('From plan')}>
               <Select value={planId} onChange={(e) => { setPlanId(e.target.value); setDayId('') }}>
-                <option value="">— trening wolny (bez planu) —</option>
+                <option value="">{t('— free workout (no plan) —')}</option>
                 {plans.data?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </Select>
             </Field>
             {planId ? (
-              <Field label="Dzień treningowy">
+              <Field label={t('Training day')}>
                 <Select value={dayId} onChange={(e) => setDayId(e.target.value)}>
-                  <option value="">Wybierz dzień…</option>
-                  {plan.data?.days.map((d) => <option key={d.id} value={d.id}>{d.name} ({d.exercises.length} ćw.)</option>)}
+                  <option value="">{t('Choose a day…')}</option>
+                  {plan.data?.days.map((d) => <option key={d.id} value={d.id}>{d.name} ({d.exercises.length} {t('ex.)')}</option>)}
                 </Select>
               </Field>
             ) : (
-              <Field label="Nazwa treningu (opcjonalnie)"><Input value={freeName} onChange={(e) => setFreeName(e.target.value)} maxLength={100} /></Field>
+              <Field label={t('Workout name (optional)')}><Input value={freeName} onChange={(e) => setFreeName(e.target.value)} maxLength={100} /></Field>
             )}
             {start.isError && <ErrorBox message={errorMessage(start.error)} />}
             <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setStarting(false)}>Anuluj</Button>
+              <Button variant="secondary" onClick={() => setStarting(false)}>{t('Cancel')}</Button>
               <Button disabled={start.isPending || (!!planId && !dayId)} onClick={() => start.mutate()}>Start</Button>
             </div>
           </div>

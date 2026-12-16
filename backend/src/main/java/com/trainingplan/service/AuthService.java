@@ -1,5 +1,6 @@
 package com.trainingplan.service;
 
+import com.trainingplan.i18n.I18n;
 import com.trainingplan.config.AppProperties;
 import com.trainingplan.domain.*;
 import com.trainingplan.dto.AuthDtos.*;
@@ -47,19 +48,20 @@ public class AuthService {
     private final AuditService audit;
     private final MeterRegistry metrics;
 
-    /** Skrót bcrypt „nieistniejącego” konta – wyrównuje czas odpowiedzi, by nie zdradzać, czy e-mail jest w bazie. */
+    /** bcrypt hash of a "non-existent" account – equalizes response time so as not to reveal whether an e-mail is in the database. */
     private volatile String dummyHash;
 
     @Transactional
     public AuthResponse register(RegisterRequest req) {
         if (users.existsByEmailIgnoreCase(req.email())) {
-            throw ApiException.conflict("Konto z tym adresem e-mail już istnieje");
+            throw ApiException.conflict(I18n.t("An account with this e-mail address already exists"));
         }
         User u = new User();
         u.setEmail(req.email().trim().toLowerCase());
         u.setPasswordHash(encoder.encode(req.password()));
         u.setDisplayName(req.displayName().trim());
         u.setRole(req.trainer() ? Role.TRAINER : Role.USER);
+        u.setLocale(I18n.lang());
         u.setPrivacyAcceptedAt(Instant.now());
         u.setPrivacyVersion(props.privacyVersion());
         users.save(u);
@@ -68,7 +70,7 @@ public class AuthService {
         return issue(u);
     }
 
-    /** Wyjątki uwierzytelnienia nie cofają transakcji – licznik nieudanych prób musi zostać zapisany. */
+    /** Authentication exceptions do not roll back the transaction – the failed-attempt counter must be saved. */
     @Transactional(noRollbackFor = {BadCredentialsException.class, ApiException.class, DisabledException.class})
     public AuthResponse login(LoginRequest req) {
         User u = users.findByEmailIgnoreCase(req.email().trim()).orElse(null);
@@ -82,14 +84,14 @@ public class AuthService {
             long minutes = Math.max(1, Duration.between(now, u.getLockedUntil()).toMinutes() + 1);
             metrics.counter("tp_logins_total", "result", "locked").increment();
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS,
-                    "Konto jest tymczasowo zablokowane po wielu nieudanych próbach logowania. Spróbuj za " + minutes + " min.");
+                    I18n.t("The account is temporarily locked after too many failed sign-in attempts. Try again in %s min.", minutes));
         }
         if (!encoder.matches(req.password(), u.getPasswordHash())) {
             int failed = u.getFailedLogins() + 1;
             if (failed >= props.auth().maxFailedLogins()) {
                 u.setLockedUntil(now.plus(props.auth().lockMinutes(), ChronoUnit.MINUTES));
                 u.setFailedLogins(0);
-                audit.record(null, u.getId(), "ACCOUNT_LOCKED", "Zbyt wiele nieudanych prób logowania");
+                audit.record(null, u.getId(), "ACCOUNT_LOCKED", "Too many failed sign-in attempts");
             } else {
                 u.setFailedLogins(failed);
             }
@@ -100,7 +102,7 @@ public class AuthService {
         u.setLockedUntil(null);
         if (!u.isEnabled()) throw new DisabledException("disabled");
         if (props.auth().requireVerifiedEmail() && !u.isEmailVerified()) {
-            throw ApiException.forbidden("Potwierdź adres e-mail – wysłaliśmy do Ciebie link aktywacyjny.");
+            throw ApiException.forbidden(I18n.t("Confirm your e-mail address – we sent you an activation link."));
         }
         metrics.counter("tp_logins_total", "result", "ok").increment();
         return issue(u);
@@ -109,11 +111,11 @@ public class AuthService {
     @Transactional
     public AuthResponse refresh(String rawToken) {
         RefreshToken stored = refreshTokens.findByTokenHash(hash(rawToken))
-                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Sesja wygasła"));
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, I18n.t("Session expired")));
         if (stored.isRevoked() || stored.getExpiresAt().isBefore(Instant.now()) || !stored.getUser().isEnabled()) {
-            throw new ApiException(HttpStatus.UNAUTHORIZED, "Sesja wygasła");
+            throw new ApiException(HttpStatus.UNAUTHORIZED, I18n.t("Session expired"));
         }
-        stored.setRevoked(true); // rotacja tokenów odświeżających
+        stored.setRevoked(true); // refresh token rotation
         return issue(stored.getUser());
     }
 
@@ -124,10 +126,10 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public UserDto me(AuthUser me) {
-        return toDto(users.findById(me.id()).orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Użytkownik nie istnieje")));
+        return toDto(users.findById(me.id()).orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, I18n.t("User does not exist"))));
     }
 
-    // ───────────── potwierdzenie e-mail ─────────────
+    // ───────────── e-mail verification ─────────────
 
     @Transactional
     public void verifyEmail(String rawToken) {
@@ -137,29 +139,31 @@ public class AuthService {
 
     @Transactional
     public void resendVerification(AuthUser me) {
-        User u = users.findById(me.id()).orElseThrow(() -> ApiException.notFound("Użytkownik"));
+        User u = users.findById(me.id()).orElseThrow(() -> ApiException.notFound("User"));
         if (!u.isEmailVerified()) sendVerification(u);
     }
 
     private void sendVerification(User u) {
         String link = props.publicUrl() + "/verify-email?token=" + createToken(u, TokenType.VERIFY_EMAIL, VERIFY_TTL);
-        mail.send(u.getEmail(), "Potwierdź adres e-mail – Training Plan",
-                MailService.layout("Witaj, " + u.getDisplayName(),
-                        "Dziękujemy za rejestrację. Potwierdź adres e-mail, aby w pełni korzystać z konta (link ważny 2 dni).",
-                        "Potwierdź e-mail", link, "Jeśli to nie Ty zakładałeś(-aś) konto, zignoruj tę wiadomość."));
+        String l = u.getLocale();
+        mail.send(u.getEmail(), I18n.tl(l, "Confirm your e-mail address – Training Plan"),
+                MailService.layout(l, I18n.tl(l, "Welcome, %s", u.getDisplayName()),
+                        I18n.tl(l, "Thanks for signing up. Confirm your e-mail address to get the most out of your account (the link is valid for 2 days)."),
+                        I18n.tl(l, "Confirm e-mail"), link, I18n.tl(l, "If you did not create this account, you can ignore this message.")));
     }
 
-    // ───────────── reset i zmiana hasła ─────────────
+    // ───────────── password reset and change ─────────────
 
-    /** Zawsze kończy się „sukcesem” – odpowiedź nie zdradza, czy konto istnieje. */
+    /** Always ends in "success" – the response does not reveal whether the account exists. */
     @Transactional
     public void forgotPassword(String email) {
         users.findByEmailIgnoreCase(email.trim()).filter(User::isEnabled).ifPresent(u -> {
             String link = props.publicUrl() + "/reset-password?token=" + createToken(u, TokenType.RESET_PASSWORD, RESET_TTL);
-            mail.send(u.getEmail(), "Reset hasła – Training Plan",
-                    MailService.layout("Reset hasła",
-                            "Otrzymaliśmy prośbę o ustawienie nowego hasła. Link jest ważny 1 godzinę i działa tylko raz.",
-                            "Ustaw nowe hasło", link, "Jeśli to nie Ty prosiłeś(-aś) o reset, zignoruj tę wiadomość – hasło pozostanie bez zmian."));
+            String l = u.getLocale();
+            mail.send(u.getEmail(), I18n.tl(l, "Password reset – Training Plan"),
+                    MailService.layout(l, I18n.tl(l, "Password reset"),
+                            I18n.tl(l, "We received a request to set a new password. The link is valid for 1 hour and can be used only once."),
+                            I18n.tl(l, "Set a new password"), link, I18n.tl(l, "If you did not request a reset, ignore this message – your password will stay unchanged.")));
         });
     }
 
@@ -169,16 +173,16 @@ public class AuthService {
         u.setPasswordHash(encoder.encode(newPassword));
         u.setFailedLogins(0);
         u.setLockedUntil(null);
-        u.setEmailVerified(true); // dostęp do skrzynki został właśnie udowodniony
-        refreshTokens.revokeAllForUser(u.getId()); // wszystkie sesje wygasają
+        u.setEmailVerified(true); // access to the mailbox has just been proven
+        refreshTokens.revokeAllForUser(u.getId()); // all sessions expire
         audit.record(u.getId(), u.getId(), "PASSWORD_RESET", null);
         notifyPasswordChanged(u);
     }
 
     @Transactional
     public AuthResponse changePassword(AuthUser me, String current, String next) {
-        User u = users.findById(me.id()).orElseThrow(() -> ApiException.notFound("Użytkownik"));
-        if (!encoder.matches(current, u.getPasswordHash())) throw ApiException.badRequest("Obecne hasło jest nieprawidłowe");
+        User u = users.findById(me.id()).orElseThrow(() -> ApiException.notFound("User"));
+        if (!encoder.matches(current, u.getPasswordHash())) throw ApiException.badRequest(I18n.t("The current password is incorrect"));
         u.setPasswordHash(encoder.encode(next));
         refreshTokens.revokeAllForUser(u.getId());
         audit.record(u.getId(), u.getId(), "PASSWORD_CHANGED", null);
@@ -187,16 +191,17 @@ public class AuthService {
     }
 
     private void notifyPasswordChanged(User u) {
-        mail.send(u.getEmail(), "Hasło zostało zmienione – Training Plan",
-                MailService.layout("Hasło zostało zmienione",
-                        "Hasło do Twojego konta właśnie zmieniono, a wszystkie sesje zostały wylogowane.",
-                        null, null, "Jeśli to nie Ty, natychmiast użyj opcji „Nie pamiętam hasła” i skontaktuj się z administratorem."));
+        String l = u.getLocale();
+        mail.send(u.getEmail(), I18n.tl(l, "Your password was changed – Training Plan"),
+                MailService.layout(l, I18n.tl(l, "Your password was changed"),
+                        I18n.tl(l, "The password of your account has just been changed and all sessions were signed out."),
+                        null, null, I18n.tl(l, "If this was not you, use “Forgot password” right away and contact the administrator.")));
     }
 
-    // ───────────── tokeny jednorazowe ─────────────
+    // ───────────── one-time tokens ─────────────
 
     private String createToken(User u, TokenType type, Duration ttl) {
-        oneTime.deleteUnused(u.getId(), type); // nowy link unieważnia poprzednie
+        oneTime.deleteUnused(u.getId(), type); // a new link invalidates the previous ones
         String raw = randomToken();
         OneTimeToken t = new OneTimeToken();
         t.setUser(u);
@@ -215,10 +220,10 @@ public class AuthService {
     }
 
     private static ApiException invalidLink() {
-        return ApiException.badRequest("Link jest nieprawidłowy lub wygasł. Poproś o nowy.");
+        return ApiException.badRequest(I18n.t("The link is invalid or has expired. Request a new one."));
     }
 
-    // ───────────── pomocnicze ─────────────
+    // ───────────── helpers ─────────────
 
     public static UserDto toDto(User u) {
         return new UserDto(u.getId(), u.getEmail(), u.getDisplayName(), u.getRole(), u.isEnabled(), u.isEmailVerified());

@@ -1,5 +1,6 @@
 package com.trainingplan.service;
 
+import com.trainingplan.i18n.I18n;
 import com.trainingplan.domain.MuscleRole;
 import com.trainingplan.dto.ExerciseDtos.ExerciseMuscleDto;
 import com.trainingplan.dto.PlanDtos.*;
@@ -13,8 +14,8 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 /**
- * Analiza objętości treningowej planu na mięsień (podstawa „heatmapy” na sylwetce)
- * oraz proste reguły wykrywania dysproporcji.
+ * Training-volume analysis of a plan per muscle (the basis of the body "heat map")
+ * and simple rules for detecting imbalances.
  */
 @Service
 @RequiredArgsConstructor
@@ -53,37 +54,34 @@ public class VolumeService {
     List<Insight> insights(Map<String, Double> total, int exerciseCount) {
         List<Insight> out = new ArrayList<>();
         if (exerciseCount == 0) {
-            out.add(new Insight("info", "Plan jest pusty – dodaj ćwiczenia, aby zobaczyć analizę."));
+            out.add(new Insight("info", I18n.t("The plan is empty – add exercises to see the analysis.")));
             return out;
         }
         Map<String, String> names = muscles.findAll().stream()
-                .collect(Collectors.toMap(m -> m.getCode(), m -> m.getNamePl()));
+                .collect(Collectors.toMap(m -> m.getCode(), m -> I18n.pick(m.getNameEn(), m.getNamePl())));
         double push = sum(total, PUSH), pull = sum(total, PULL), lower = sum(total, LOWER);
         double upper = push + pull;
 
         if (push > 0 && pull < push * 0.7) {
-            out.add(new Insight("warning", String.format(Locale.ROOT,
-                    "Dużo więcej pchania niż ciągnięcia (%.0f vs %.0f serii). Dodaj ćwiczenia na plecy lub tylne barki – to chroni barki.", push, pull)));
+            out.add(new Insight("warning", I18n.t("Much more pushing than pulling (%.0f vs %.0f sets). Add back or rear-delt exercises – it protects the shoulders.", push, pull)));
         } else if (pull > 0 && push < pull * 0.5) {
-            out.add(new Insight("info", String.format(Locale.ROOT,
-                    "Ciągnięcie wyraźnie dominuje nad pchaniem (%.0f vs %.0f serii).", pull, push)));
+            out.add(new Insight("info", I18n.t("Pulling clearly dominates pushing (%.0f vs %.0f sets).", pull, push)));
         }
         if (upper > 0 && lower < upper * 0.4) {
-            out.add(new Insight("warning", "Mało pracy nad nogami względem górnej części ciała."));
+            out.add(new Insight("warning", I18n.t("Little leg work compared with the upper body.")));
         }
         double quad = total.getOrDefault("quadriceps", 0.0), ham = total.getOrDefault("hamstrings", 0.0);
         if (quad > 0 && ham < quad * 0.5) {
-            out.add(new Insight("info", "Dwugłowe uda dostają znacznie mniej bodźca niż czworogłowe – rozważ rumuński martwy ciąg lub uginanie nóg."));
+            out.add(new Insight("info", I18n.t("Hamstrings get much less stimulus than quadriceps – consider Romanian deadlifts or leg curls.")));
         }
         List<String> missing = MAJOR.stream().filter(c -> total.getOrDefault(c, 0.0) == 0).map(c -> names.getOrDefault(c, c)).toList();
         if (!missing.isEmpty()) {
-            out.add(new Insight("warning", "Brak bodźca dla: " + String.join(", ", missing) + "."));
+            out.add(new Insight("warning", I18n.t("No stimulus for: %s.", String.join(", ", missing))));
         }
         total.forEach((code, v) -> {
-            if (v > 20) out.add(new Insight("warning", String.format(Locale.ROOT,
-                    "%s: %.0f serii w cyklu to bardzo dużo – ryzyko przeciążenia.", names.getOrDefault(code, code), v)));
+            if (v > 20) out.add(new Insight("warning", I18n.t("%s: %.0f sets per cycle is a lot – risk of overload.", names.getOrDefault(code, code), v)));
         });
-        if (out.isEmpty()) out.add(new Insight("success", "Plan wygląda zbalansowanie – brak wykrytych dysproporcji."));
+        if (out.isEmpty()) out.add(new Insight("success", I18n.t("The plan looks balanced – no imbalances detected.")));
         return out;
     }
 

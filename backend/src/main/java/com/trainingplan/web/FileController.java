@@ -15,7 +15,7 @@ import java.nio.file.NoSuchFileException;
 import java.time.Duration;
 import java.util.regex.Pattern;
 
-/** Serwuje obrazy z lokalnego magazynu (gdy nie używamy S3/CDN). */
+/** Serves images from local storage (when S3/CDN is not used). */
 @RestController
 @RequestMapping("/api/public/files")
 public class FileController {

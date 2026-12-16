@@ -14,6 +14,22 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    # testy integracyjne używają zewnętrznej bazy wskazanej przez TEST_DB_URL (kontener usługi PostgreSQL)
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: trainingplan
+          POSTGRES_USER: trainingplan
+          POSTGRES_PASSWORD: trainingplan
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U trainingplan"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DB_URL: jdbc:postgresql://localhost:5432/trainingplan
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -21,7 +37,6 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-      # testy integracyjne używają Testcontainers (PostgreSQL) – Docker jest dostępny na runnerze
       - name: Build & test
         run: mvn -B verify
 
@@ -66,7 +81,8 @@ jobs:
       - name: Start stack
         run: |
           RATE_LIMIT_ENABLED=false docker compose up -d --build db backend
-          for i in $(seq 1 60); do curl -fs http://localhost:8080/actuator/health >/dev/null && break; sleep 3; done
+          for _ in $(seq 1 60); do curl -fs http://localhost:8080/actuator/health >/dev/null && exit 0; sleep 3; done
+          echo "Backend nie wystartował w czasie" >&2; exit 1
       - name: k6 smoke test
         run: |
           docker run --rm --network host -v "$PWD/load-tests:/scripts" \
